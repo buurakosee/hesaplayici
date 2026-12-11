@@ -109,7 +109,7 @@ export class PulseStore {
       tier: ["Free", "Plus", "Pro"].includes(input.tier) ? input.tier : (existing.tier || "Free"),
       familyGroup: String(input.familyGroup ?? existing.familyGroup ?? "").trim(),
       geminiPct: input.geminiPct !== undefined ? clampPct(input.geminiPct) : (existing.geminiPct ?? 100),
-      claudePct: input.claudePct !== undefined ? clampPct(input.claudePct) : (existing.claudePct ?? 100),
+      claudePct: input.claudePct === null ? null : (input.claudePct !== undefined ? clampPct(input.claudePct) : (existing.claudePct ?? 100)),
       fiveHourResetAt: input.fiveHourResetAt ?? existing.fiveHourResetAt ?? null,
       weeklyResetAt: input.weeklyResetAt ?? existing.weeklyResetAt ?? null,
       active: input.active !== undefined ? Boolean(input.active) : Boolean(existing.active),
