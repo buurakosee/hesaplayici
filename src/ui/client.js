@@ -48,7 +48,9 @@ let state = { lang: "tr", compact: false, accounts: [], openai: {}, anthropic: {
 let filterMode = "all";
 let searchTerm = "";
 let sortMode = "smart";
-let autoSec = 60;
+let pollIntervalSec = 10;
+let autoSec = 10;
+let syncingAgy = false;
 const app = new App({ name: "Hesaplayıcı", version: "1.1.0" }, {});
 
 const T = () => I18N[state.lang] || I18N.tr;
@@ -462,7 +464,10 @@ document.body.addEventListener("click", async (e) => {
     try {
       const res = await call("pulse_oauth_login");
       const agy = res?.structuredContent?.agy;
-      setStatus(agy?.loggedIn ? `✅ Doğrulandı ve ölçüldü: ${agy.email} (🟢 %${agy.geminiPct} · 🟠 %${agy.claudePct ?? "-"})` : "OAuth doğrulaması tamamlanmadı.");
+      autoSec = pollIntervalSec;
+      setStatus(agy?.loggedIn
+        ? `✅ Burak Köse · Doğrulama tamamlandı! Uygulamaya dönebilirsiniz — canlı takip aktif (${agy.email}: 🟢 %${agy.geminiPct} · 🟠 %${agy.claudePct ?? "-"})`
+        : "OAuth doğrulaması tamamlanmadı.");
     } catch (err) { setStatus("OAuth hatası: " + err.message); }
   }
   if (t.dataset.filter) { filterMode = t.dataset.filter; render(); }
@@ -496,19 +501,38 @@ document.body.addEventListener("submit", async (e) => {
 
 $("btn-compact").addEventListener("click", () => call("pulse_set_prefs", { compact: !state.compact }));
 $("btn-lang").addEventListener("click", () => call("pulse_set_prefs", { lang: state.lang === "tr" ? "en" : "tr" }));
-$("btn-agy").addEventListener("click", async () => {
-  setStatus("agy eşitleniyor...");
-  const res = await call("pulse_refresh_agy");
-  autoSec = 60;
-  const agy = res?.structuredContent?.agy;
-  setStatus(agy?.loggedIn ? `Eşitlendi: ${agy.email} (🟢 %${agy.geminiPct}${agy.claudePct !== null ? ` · 🟠 %${agy.claudePct}` : ""})` : "agy CLI oturumu bulunamadı.");
+async function syncAgyLive(silent = false) {
+  if (syncingAgy) return;
+  syncingAgy = true;
+  try {
+    if (!silent) setStatus("agy eşitleniyor...");
+    const res = await call("pulse_refresh_agy");
+    autoSec = pollIntervalSec;
+    const agy = res?.structuredContent?.agy;
+    if (!silent) {
+      setStatus(agy?.loggedIn ? `Canlı güncellendi: ${agy.email} (🟢 %${agy.geminiPct}${agy.claudePct !== null ? ` · 🟠 %${agy.claudePct}` : ""})` : "agy CLI oturumu bulunamadı.");
+    }
+  } finally {
+    syncingAgy = false;
+  }
+}
+
+$("btn-interval").addEventListener("click", () => {
+  pollIntervalSec = pollIntervalSec === 10 ? 30 : pollIntervalSec === 30 ? 60 : 10;
+  autoSec = pollIntervalSec;
+  $("auto-sec").textContent = `${autoSec}sn`;
+  setStatus(`Canlı ölçüm aralığı: ${pollIntervalSec} saniye`);
 });
+$("btn-agy").addEventListener("click", () => syncAgyLive(false));
 $("btn-oauth").addEventListener("click", async () => {
   setStatus("Tarayıcıda Google OAuth girişi açılıyor...");
   try {
     const res = await call("pulse_oauth_login");
     const agy = res?.structuredContent?.agy;
-    setStatus(agy?.loggedIn ? `✅ Doğrulandı ve ölçüldü: ${agy.email} (🟢 %${agy.geminiPct} · 🟠 %${agy.claudePct ?? "-"})` : "OAuth girişi iptal edildi.");
+    autoSec = pollIntervalSec;
+    setStatus(agy?.loggedIn
+      ? `✅ Burak Köse · Doğrulama tamamlandı! Uygulamaya dönebilirsiniz — canlı takip aktif (${agy.email}: 🟢 %${agy.geminiPct} · 🟠 %${agy.claudePct ?? "-"})`
+      : "OAuth girişi iptal edildi.");
   } catch (err) { setStatus("OAuth hatası: " + err.message); }
 });
 
@@ -565,9 +589,19 @@ $("in-import").addEventListener("change", async (e) => {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
   await call("pulse_get_state");
+  await syncAgyLive(true).catch(() => {});
+
+  window.addEventListener("focus", () => syncAgyLive(true).catch(() => {}));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncAgyLive(true).catch(() => {});
+  });
+
   setInterval(() => {
     autoSec--;
-    if (autoSec <= 0) { autoSec = 60; call("pulse_refresh_agy").catch(() => {}); }
+    if (autoSec <= 0) {
+      autoSec = pollIntervalSec;
+      syncAgyLive(true).catch(() => {});
+    }
     $("auto-sec").textContent = `${autoSec}sn`;
   }, 1000);
 })();

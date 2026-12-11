@@ -154,6 +154,27 @@ export function createPulseServer(dataDir) {
     const args = req.params.arguments || {};
 
     if (name === "open_hesaplayici") {
+      try {
+        const agy = await queryAgyCli();
+        if (agy.loggedIn && agy.email) {
+          store.upsertAccount({
+            email: agy.email,
+            tier: agy.tier,
+            geminiPct: agy.geminiPct,
+            geminiWeeklyPct: agy.geminiWeeklyPct,
+            claudePct: agy.claudePct,
+            claudeWeeklyPct: agy.claudeWeeklyPct,
+            fiveHourResetAt: agy.fiveHourResetAt,
+            claudeResetAt: agy.claudeResetAt,
+            weeklyResetAt: agy.weeklyResetAt,
+            familyGroup: agy.familyGroup,
+            active: true,
+          });
+          notifyTools();
+        }
+      } catch {
+        // agy yoksa mevcut kayıtlı durumla devam et
+      }
       const view = store.publicView(store.load());
       const active = view.accounts.find((a) => a.active);
       const summary = active
