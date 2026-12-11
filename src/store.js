@@ -140,6 +140,7 @@ export class PulseStore {
       label: String(input.label ?? existing.label ?? email.split("@")[0]).trim(),
       tier: VALID_TIERS.includes(input.tier) ? input.tier : (existing.tier || "Free"),
       familyGroup: String(input.familyGroup ?? existing.familyGroup ?? "").trim(),
+      sharedQuota: input.sharedQuota !== undefined ? Boolean(input.sharedQuota) : Boolean(existing.sharedQuota),
       geminiPct,
       geminiWeeklyPct: input.geminiWeeklyPct !== undefined ? input.geminiWeeklyPct : (existing.geminiWeeklyPct ?? null),
       claudePct,
@@ -160,13 +161,16 @@ export class PulseStore {
     if (idx >= 0) state.accounts[idx] = entry;
     else state.accounts.push(entry);
 
-    // Sync shared quota & reset times across the same familyGroup
-    if (entry.familyGroup) {
+    // Yalnızca kullanıcı özellikle "sharedQuota" açtıysa aynı aile grubundaki kotaları eşitle
+    if (entry.familyGroup && entry.sharedQuota) {
       for (const a of state.accounts) {
-        if (a.familyGroup === entry.familyGroup && a.id !== entry.id) {
+        if (a.familyGroup === entry.familyGroup && a.sharedQuota && a.id !== entry.id) {
           a.geminiPct = entry.geminiPct;
+          a.geminiWeeklyPct = entry.geminiWeeklyPct;
           a.claudePct = entry.claudePct;
+          a.claudeWeeklyPct = entry.claudeWeeklyPct;
           a.fiveHourResetAt = entry.fiveHourResetAt;
+          a.claudeResetAt = entry.claudeResetAt;
           a.weeklyResetAt = entry.weeklyResetAt;
           a.updatedAt = now;
         }

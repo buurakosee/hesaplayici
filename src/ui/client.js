@@ -16,7 +16,8 @@ const I18N = {
     mNew: "Yeni Hesap Ekle", mEdit: "Hesabı Düzenle",
     mlLabel: "Görünen Ad", mlEmail: "E-posta", mlPlan: "Plan",
     mlGem: "Gemini Kota:", mlCla: "Claude Kota:",
-    mlFam: "Aile Grubu (İsteğe bağlı — ortak kota grubu)", mlFamPh: "Örn: aile-1 (boş bırakılabilir)",
+    mlFam: "Aile Grubu (İsteğe bağlı — grup etiketi)", mlFamPh: "Örn: aile-1 (boş bırakılabilir)",
+    mlShared: "Bu gruptaki hesapların kotasını ortak say (senkronize et)",
     mlReset: "Yenilenme Zamanı", mlNotes: "Notlar", mCancel: "Vazgeç", mSave: "Kaydet",
     recMsg: "Aktif hesap kotası kritik seviyeye düştü. Daha müsait hesap:",
   },
@@ -32,7 +33,8 @@ const I18N = {
     mNew: "Add New Account", mEdit: "Edit Account",
     mlLabel: "Display Name", mlEmail: "Email", mlPlan: "Plan",
     mlGem: "Gemini Quota:", mlCla: "Claude Quota:",
-    mlFam: "Family Group (Optional — shared quota)", mlFamPh: "e.g. family-1 (optional)",
+    mlFam: "Family Group (Optional — group label)", mlFamPh: "e.g. family-1 (optional)",
+    mlShared: "Treat quota as shared across this group",
     mlReset: "Reset Time", mlNotes: "Notes", mCancel: "Cancel", mSave: "Save",
     recMsg: "Active account quota is low. Higher quota available on:",
   },
@@ -391,7 +393,7 @@ function openModal(acc = null) {
   $("m-title").textContent = acc ? t.mEdit : t.mNew;
   $("ml-label").textContent = t.mlLabel; $("ml-email").textContent = t.mlEmail; $("ml-plan").textContent = t.mlPlan;
   $("ml-gem").textContent = t.mlGem; $("ml-cla").textContent = t.mlCla; $("ml-fam").textContent = t.mlFam;
-  $("f-fam").placeholder = t.mlFamPh; $("ml-reset").textContent = t.mlReset; $("ml-notes").textContent = t.mlNotes;
+  $("f-fam").placeholder = t.mlFamPh; $("ml-shared").textContent = t.mlShared; $("ml-reset").textContent = t.mlReset; $("ml-notes").textContent = t.mlNotes;
   $("m-cancel").textContent = t.mCancel; $("m-save").textContent = t.mSave;
 
   $("f-id").value = acc?.id || "";
@@ -399,6 +401,7 @@ function openModal(acc = null) {
   $("f-email").value = acc?.email || "";
   $("f-tier").value = acc?.tier || "Free";
   $("f-fam").value = acc?.familyGroup || "";
+  $("f-shared").checked = Boolean(acc?.sharedQuota);
   $("f-gem").value = acc?.geminiPct ?? 100;
   $("f-gem-val").textContent = `${$("f-gem").value}%`;
   $("f-cla").value = acc?.claudePct ?? 100;
@@ -445,6 +448,7 @@ $("acc-form").addEventListener("submit", async (e) => {
   await call("pulse_save_account", {
     id: $("f-id").value || undefined,
     label: $("f-label").value, email: $("f-email").value, tier, familyGroup: $("f-fam").value,
+    sharedQuota: $("f-shared").checked,
     geminiPct: Number($("f-gem").value), claudePct: tier === "Free" ? null : Number($("f-cla").value),
     fiveHourResetAt: resetVal ? new Date(resetVal).toISOString() : null,
     notes: $("f-notes").value, active: !$("f-id").value,

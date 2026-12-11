@@ -410,8 +410,11 @@
             <div class="range-wrap"><input id="f-cla" class="range-inp" type="range" min="0" max="100" value="100"></div>
           </label>
         </div>
-        <label class="fld"><span id="ml-fam">Aile Grubu (İsteğe bağlı — ortak kota grubu)</span>
+        <label class="fld"><span id="ml-fam">Aile Grubu (İsteğe bağlı — grup etiketi)</span>
           <input id="f-fam" class="inp" placeholder="Örn: aile-1 (boş bırakılabilir)">
+        </label>
+        <label class="fld" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:500">
+          <input id="f-shared" type="checkbox" style="width:auto"> <span id="ml-shared">Bu gruptaki hesapların kotasını ortak say (senkronize et)</span>
         </label>
         <label class="fld"><span id="ml-reset">Yenilenme Zamanı</span>
           <input id="f-reset" class="inp" type="datetime-local">
