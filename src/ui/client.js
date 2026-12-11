@@ -87,6 +87,12 @@ function fmtResetDate(iso) {
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function quotaDot(pct) {
+  if (pct <= 0) return "🔴";
+  if (pct <= 30) return "🟠";
+  return "🟢";
+}
+
 function accountStatus(a) {
   const minQ = a.claudePct === null ? a.geminiPct : Math.min(a.geminiPct, a.claudePct);
   if (minQ <= 0) return "wait";
@@ -192,7 +198,10 @@ function render() {
 
   const list = state.accounts || [];
   const active = list.find((a) => a.active) || list[0];
-  $("header-badge").textContent = active ? `🟢 ${active.geminiPct}%${active.claudePct !== null ? ` · 🟣 ${active.claudePct}%` : ""}` : "—";
+  $("header-badge").textContent = active
+    ? `${quotaDot(active.geminiPct)} ${active.geminiPct}%${active.claudePct !== null ? ` · ${quotaDot(active.claudePct)} ${active.claudePct}%` : ""}`
+    : "—";
+  $("header-badge").title = "🟢 Müsait · 🟠 Azaldı (≤%30) · 🔴 Bitti (%0)";
 
   // Smart Recommendation Banner
   const best = [...list].sort((a, b) => (b.geminiPct + (b.claudePct || 0)) - (a.geminiPct + (a.claudePct || 0)))[0];

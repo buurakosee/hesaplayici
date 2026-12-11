@@ -25,11 +25,18 @@ function getAppHtmlPath() {
   return process.env.AI_PULSE_APP_HTML || path.resolve(__dirname, "../dist/app.html");
 }
 
+export function quotaDot(pct) {
+  if (pct <= 0) return "🔴";
+  if (pct <= 30) return "🟠";
+  return "🟢";
+}
+
 export function formatEntrypointTitle(accounts) {
   const active = (accounts || []).find((a) => a.active) || (accounts || [])[0];
   if (!active) return "Hesaplayıcı";
-  const claudePart = active.claudePct === null ? "" : ` · 🟣 ${active.claudePct}%`;
-  return `Hesaplayıcı 🟢 ${active.geminiPct}%${claudePart}`;
+  const gDot = quotaDot(active.geminiPct);
+  const claudePart = active.claudePct === null ? "" : ` · ${quotaDot(active.claudePct)} ${active.claudePct}%`;
+  return `Hesaplayıcı ${gDot} ${active.geminiPct}%${claudePart}`;
 }
 
 const APP_ONLY = { ui: { visibility: ["app"] } };

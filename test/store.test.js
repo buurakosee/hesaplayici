@@ -19,11 +19,15 @@ test("clampPct bounds between 0 and 100", () => {
   assert.equal(clampPct(67.6), 68);
 });
 
-test("formatEntrypointTitle includes active user's quota percentages", () => {
+test("formatEntrypointTitle uses green/orange/red status dots", () => {
   assert.equal(formatEntrypointTitle([]), "Hesaplayıcı");
   assert.equal(
     formatEntrypointTitle([{ email: "a@b.com", geminiPct: 83, claudePct: 20, active: true }]),
-    "Hesaplayıcı 🟢 83% · 🟣 20%"
+    "Hesaplayıcı 🟢 83% · 🟠 20%"
+  );
+  assert.equal(
+    formatEntrypointTitle([{ email: "a@b.com", geminiPct: 60, claudePct: 0, active: true }]),
+    "Hesaplayıcı 🟢 60% · 🔴 0%"
   );
   assert.equal(
     formatEntrypointTitle([{ email: "a@b.com", geminiPct: 100, claudePct: null, active: true }]),

@@ -1,6 +1,7 @@
 {
   "name": "hesaplayici",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Hesaplayıcı — Antigravity içi canlı kota, yenilenme ve çoklu AI takip eklentisi (Burak Köse · https://koseburak.com)",
-  "author": "Burak Köse <https://koseburak.com>"
+  "author": "Burak Köse <https://koseburak.com>",
+  "logo": "assets/logo.svg"
 }
