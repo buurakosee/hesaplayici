@@ -126,7 +126,7 @@ function sparklineSvg(history) {
     }).filter(Boolean);
     return coords.length >= 2 ? `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" points="${coords.join(" ")}"/>` : "";
   };
-  return `<svg viewBox="0 0 140 40">${poly((p) => p.geminiPct, "#4ade80")}${poly((p) => p.claudePct, "#a855f7")}</svg>`;
+  return `<svg viewBox="0 0 140 40">${poly((p) => p.geminiPct, "#22d3ee")}${poly((p) => p.claudePct, "#fb923c")}</svg>`;
 }
 
 function quotaBlock(label, pct, resetIso, barCls) {
@@ -134,7 +134,7 @@ function quotaBlock(label, pct, resetIso, barCls) {
   if (pct === null) {
     return `<div class="q-block"><div class="q-head"><span>${label}</span><b>—</b></div><div class="kpi-sub">${esc(t.notDefined)}</div></div>`;
   }
-  const cls = pct <= 25 ? "bar-low" : barCls;
+  const cls = pct <= 10 ? "bar-low" : barCls;
   return `<div class="q-block">
     <div class="q-head"><span>${label}</span><b>%${pct}</b></div>
     <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
@@ -154,11 +154,32 @@ function renderUnifiedBar() {
 
   $("unified-bar").innerHTML = [
     item("agy", "agy", "⚡ Antigravity"),
-    item("openai", "apis", "💬 OpenAI / ChatGPT", badge(oa)),
-    item("anthropic", "apis", "🟣 Claude API", badge(an)),
-    item("gemini", "apis", "🟢 Gemini API", badge(ge)),
+    item("openai", "apis", "💬 ChatGPT", badge(oa)),
+    item("anthropic", "apis", "🟠 Claude API", badge(an)),
+    item("gemini", "apis", "🩵 Gemini API", badge(ge)),
     item("ollama", "ollama", "🦙 Ollama", olBadge),
+    item("mcp", "mcp", "🔌 MCP"),
   ].join("");
+}
+
+function renderMcpBridge() {
+  const oaOk = state.openai?.configured;
+  const anOk = state.anthropic?.configured;
+  const geOk = state.gemini?.configured;
+  const olOk = state.ollama?.online;
+  const rows = [
+    ["open_hesaplayici", "Hesaplayıcı panelini ve canlı kotaları açar", true, "Hazır"],
+    ["get_quota_status", "Aktif hesap kotalarını ve API bütçelerini okur", true, "Hazır"],
+    ["ask_claude", "Kayıtlı Anthropic Claude API anahtarınızla Claude'a sorar", anOk, anOk ? "Hazır" : "Claude API Anahtarı Gerekli"],
+    ["ask_chatgpt", "Kayıtlı OpenAI anahtarınızla ChatGPT'ye sorar", oaOk, oaOk ? "Hazır" : "OpenAI Anahtarı Gerekli"],
+    ["ask_ollama", "Yerel Ollama modellerine çevrimdışı soru sorar", olOk, olOk ? "Hazır" : "Ollama Kapalı / Kontrol Et"],
+    ["Gemini API (Panel)", "Google Gemini API bütçe & hızlı test", geOk, geOk ? "Hazır" : "İsteğe bağlı"],
+  ];
+  $("mcp-tools-list").innerHTML = rows.map(([tool, desc, ok, st]) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--surface-2);padding:8px 10px;border-radius:8px;border:1px solid var(--border)">
+      <div><b><code>${esc(tool)}</code></b><div class="kpi-sub" style="white-space:normal">${esc(desc)}</div></div>
+      <span class="tag ${ok ? "ok" : "low"}">${esc(st)}</span>
+    </div>`).join("");
 }
 
 function renderApiCards() {
@@ -204,6 +225,7 @@ function render() {
 
   renderUnifiedBar();
   renderApiCards();
+  renderMcpBridge();
 
   const list = state.accounts || [];
   const active = list.find((a) => a.active) || list[0];
@@ -386,7 +408,7 @@ function openModal(acc = null) {
 function switchTab(tab, menuKey = tab) {
   activeTab = tab;
   activeMenuKey = menuKey;
-  ["agy", "apis", "ollama"].forEach((k) => ($("tab-" + k).hidden = k !== tab));
+  ["agy", "apis", "ollama", "mcp"].forEach((k) => ($("tab-" + k).hidden = k !== tab));
   if (tab === "apis" && ["openai", "anthropic", "gemini"].includes(menuKey)) {
     $("ask-provider").value = menuKey;
     syncAskModels();
@@ -481,8 +503,27 @@ $("ask-form").addEventListener("submit", async (e) => {
     const sc = res?.structuredContent;
     $("ask-reply").hidden = false;
     $("ask-reply").textContent = `${sc.reply}\n\n[${sc.tokens} token · ~$${sc.estCostUsd.toFixed(5)}]`;
+    $("btn-send-chat").hidden = !app.getHostCapabilities()?.message;
     setStatus("Tamamlandı.");
   } catch (err) { setStatus(err.message); }
+});
+$("btn-send-chat").addEventListener("click", async () => {
+  const txt = $("ask-reply").textContent.trim();
+  if (!txt) return;
+  await app.sendMessage({ role: "user", content: [{ type: "text", text: txt }] });
+  setStatus("Sohbete aktarıldı.");
+});
+$("btn-copy-mcp").addEventListener("click", async () => {
+  const snippet = JSON.stringify({
+    mcpServers: {
+      hesaplayici: {
+        command: "node",
+        args: ["~/.gemini/config/plugins/hesaplayici/bin/ai-pulse-server"],
+      },
+    },
+  }, null, 2);
+  await navigator.clipboard.writeText(snippet);
+  setStatus("MCP JSON kopyalandı.");
 });
 $("btn-ollama").addEventListener("click", () => call("pulse_check_ollama"));
 

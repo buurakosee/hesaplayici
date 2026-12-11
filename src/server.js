@@ -10,7 +10,7 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { API_PROVIDERS, PulseStore } from "./store.js";
-import { queryAgyCli, queryOllama, runProviderPrompt, verifyProviderKey } from "./providers.js";
+import { queryAgyCli, queryOllama, runOllamaPrompt, runProviderPrompt, verifyProviderKey } from "./providers.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_URI = "ui://hesaplayici/app.html";
@@ -57,6 +57,51 @@ function buildTools(accounts) {
             { type: "global", title: entryTitle },
           ],
         },
+      },
+    },
+    {
+      name: "get_quota_status",
+      title: "Get AI Quota Status",
+      description: "Returns active Antigravity account quotas and configured API spend/budget summary.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    },
+    {
+      name: "ask_claude",
+      title: "Ask Claude API",
+      description: "Send a prompt to the user's configured Anthropic Claude API and track token cost.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          prompt: { type: "string", description: "Prompt to send to Claude" },
+          model: { type: "string", description: "Optional model id (default: claude-3-5-haiku-latest)" },
+        },
+        required: ["prompt"],
+      },
+    },
+    {
+      name: "ask_chatgpt",
+      title: "Ask ChatGPT (OpenAI API)",
+      description: "Send a prompt to the user's configured OpenAI ChatGPT API and track token cost.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          prompt: { type: "string", description: "Prompt to send to OpenAI" },
+          model: { type: "string", description: "Optional model id (default: gpt-4o-mini)" },
+        },
+        required: ["prompt"],
+      },
+    },
+    {
+      name: "ask_ollama",
+      title: "Ask Local Ollama",
+      description: "Send a prompt to a locally running Ollama model on 127.0.0.1:11434.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          prompt: { type: "string", description: "Prompt to send to Ollama" },
+          model: { type: "string", description: "Optional model name (defaults to first available)" },
+        },
+        required: ["prompt"],
       },
     },
     { name: "pulse_get_state", title: "Get state", description: "App-only state", inputSchema: { type: "object" }, _meta: APP_ONLY },
@@ -114,6 +159,43 @@ export function createPulseServer(dataDir) {
         ? `Hesaplayıcı hazır. Aktif: ${active.email} (Gemini %${active.geminiPct}${active.claudePct !== null ? `, Claude %${active.claudePct}` : ""}).`
         : "Hesaplayıcı paneli açıldı.";
       return { content: [{ type: "text", text: summary }], structuredContent: view };
+    }
+
+    if (name === "get_quota_status") {
+      const view = store.publicView(store.load());
+      const active = view.accounts.find((a) => a.active) || view.accounts[0];
+      const text = JSON.stringify({
+        activeAccount: active ? { email: active.email, tier: active.tier, geminiPct: active.geminiPct, claudePct: active.claudePct } : null,
+        totalAccounts: view.accounts.length,
+        openai: { status: view.openai.status, spentUsd: view.openai.spentUsd, budgetUsd: view.openai.monthlyBudgetUsd },
+        anthropic: { status: view.anthropic.status, spentUsd: view.anthropic.spentUsd, budgetUsd: view.anthropic.monthlyBudgetUsd },
+        gemini: { status: view.gemini.status, spentUsd: view.gemini.spentUsd, budgetUsd: view.gemini.monthlyBudgetUsd },
+      }, null, 2);
+      return { content: [{ type: "text", text }], structuredContent: view };
+    }
+
+    if (name === "ask_claude" || name === "ask_chatgpt") {
+      const p = name === "ask_claude" ? "anthropic" : "openai";
+      const state = store.load();
+      const target = state[p];
+      if (!target.apiKey) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `${p} API anahtarı henüz Hesaplayıcı içinde ayarlanmadı.` }],
+        };
+      }
+      const res = await runProviderPrompt(p, target.apiKey, args.prompt, args.model);
+      target.spentUsd = Number(((target.spentUsd || 0) + res.estCostUsd).toFixed(6));
+      target.totalTokens = (target.totalTokens || 0) + res.tokens;
+      store.save(state);
+      return {
+        content: [{ type: "text", text: `${res.reply}\n\n[${res.tokens} token · ~$${res.estCostUsd.toFixed(5)}]` }],
+      };
+    }
+
+    if (name === "ask_ollama") {
+      const res = await runOllamaPrompt(args.prompt, args.model);
+      return { content: [{ type: "text", text: `[${res.model}]\n${res.reply}` }] };
     }
 
     if (name === "pulse_get_state") {

@@ -178,3 +178,20 @@ export async function queryOllama() {
     return { online: false, models: [] };
   }
 }
+
+export async function runOllamaPrompt(prompt, model) {
+  const info = await queryOllama();
+  if (!info.online) throw new Error("Ollama is not running on 127.0.0.1:11434");
+  const targetModel = model || info.models[0]?.name;
+  if (!targetModel) throw new Error("No Ollama models installed");
+
+  const res = await fetch("http://127.0.0.1:11434/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: targetModel, messages: [{ role: "user", content: prompt }], stream: false }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
+  const data = await res.json();
+  return { reply: data.message?.content || "", model: targetModel };
+}
