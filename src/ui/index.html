@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Pulse</title>
+  <style>
+    :root {
+      --bg: var(--color-background-primary, #0b1120);
+      --surface: var(--color-background-secondary, #131c31);
+      --surface-2: var(--color-background-tertiary, #1a2540);
+      --text: var(--color-text-primary, #f1f5f9);
+      --muted: var(--color-text-secondary, #94a3b8);
+      --border: var(--color-border-primary, rgba(148, 163, 184, 0.2));
+      --gemini: #10b981;
+      --claude: #a855f7;
+      --openai: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --font: var(--font-sans, system-ui, -apple-system, sans-serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: var(--font); background: var(--bg); color: var(--text);
+      padding: 14px; font-size: 13px; line-height: 1.45;
+    }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--gemini);
+      box-shadow: 0 0 0 0 rgba(16,185,129,.7); animation: ping 2s infinite;
+    }
+    @keyframes ping { 70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
+    .pill-badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--openai); }
+    .btn.primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); border-color: transparent; color: #fff; }
+    .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .tab {
+      flex: 1; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-weight: 600; cursor: pointer; font-size: 12px;
+    }
+    .tab.active { background: var(--surface-2); color: var(--text); border-color: #6366f1; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; position: relative; overflow: hidden;
+    }
+    .card-title { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    .gauges { display: flex; justify-content: space-around; gap: 10px; margin: 4px 0 10px; }
+    .gauge { text-align: center; }
+    .gauge svg { width: 92px; height: 92px; transform: rotate(-90deg); }
+    .gauge .track { fill: none; stroke: var(--surface-2); stroke-width: 9; }
+    .gauge .arc { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .4s ease; }
+    .gauge-val { font-size: 18px; font-weight: 800; margin-top: -58px; margin-bottom: 34px; }
+    .gauge-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+    .timers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .timer-box { background: var(--surface-2); border-radius: 9px; padding: 7px 9px; }
+    .timer-box span { display: block; font-size: 10px; color: var(--muted); }
+    .timer-box b { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+    .rec-banner {
+      margin-top: 10px; padding: 8px 10px; border-radius: 10px; font-size: 12px;
+      background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    .acc-list { display: grid; gap: 8px; margin-top: 10px; }
+    .acc-row {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 11px; display: grid; gap: 6px;
+    }
+    .acc-row.is-active { border-color: #6366f1; }
+    .acc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .acc-email { font-weight: 700; font-size: 13px; }
+    .tier { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(168,85,247,.2); color: #d8b4fe; font-weight: 700; }
+    .bars { display: grid; gap: 4px; }
+    .bar-line { display: grid; grid-template-columns: 52px 1fr 36px; align-items: center; gap: 6px; font-size: 11px; }
+    .bar-bg { height: 7px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+    .bar-fg { height: 100%; border-radius: 999px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 7px; margin-top: 8px; }
+    label { display: block; font-size: 11px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; margin-top: 3px; padding: 6px 8px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 12px;
+    }
+    .reply-box {
+      margin-top: 8px; padding: 9px; border-radius: 9px; background: var(--bg);
+      border: 1px solid var(--border); white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow-y: auto;
+    }
+    .status-line { font-size: 11px; color: var(--muted); margin-top: 8px; min-height: 16px; }
+    .empty { text-align: center; padding: 18px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="pulse-dot"></span>
+      <h1>AI Pulse</h1>
+      <span id="live-badge" class="pill-badge">—</span>
+    </div>
+    <div class="actions">
+      <button id="btn-agy" class="btn primary">↻ Sync agy</button>
+      <button id="btn-lang" class="btn">TR / EN</button>
+      <button id="btn-export" class="btn">⬇ JSON</button>
+      <label class="btn" style="margin:0;display:inline-block">⬆ JSON<input id="in-import" type="file" accept=".json" hidden></label>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="agy">⚡ Antigravity</button>
+    <button class="tab" data-tab="openai">💬 OpenAI / ChatGPT</button>
+    <button class="tab" data-tab="ollama">🦙 Ollama (Local)</button>
+  </nav>
+
+  <!-- TAB 1: ANTIGRAVITY -->
+  <section id="tab-agy">
+    <div id="agy-active-card" class="card"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-title"><span id="lbl-accounts">Accounts</span><button id="btn-toggle-add" class="btn">+ Add</button></div>
+      <form id="acc-form" style="display:none;margin-bottom:10px">
+        <div class="form-grid">
+          <label>Email<input id="f-email" type="email" required placeholder="user@gmail.com"></label>
+          <label>Tier<select id="f-tier"><option>Free</option><option>Plus</option><option>Pro</option></select></label>
+          <label>Family Group<input id="f-fam" type="text" placeholder="optional"></label>
+          <label>Gemini %<input id="f-gem" type="number" min="0" max="100" value="100"></label>
+          <label>Claude %<input id="f-cla" type="number" min="0" max="100" value="100"></label>
+        </div>
+        <div class="actions" style="margin-top:8px">
+          <button type="submit" class="btn primary" id="btn-save-acc">Save</button>
+        </div>
+      </form>
+      <div id="acc-list" class="acc-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: OPENAI / CHATGPT -->
+  <section id="tab-openai" hidden>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span id="lbl-oa-status">OpenAI API Status</span><span id="oa-pill" class="pill-badge">unconfigured</span></div>
+        <div class="timers">
+          <div class="timer-box"><span id="lbl-oa-spent">Tracked Spend</span><b id="oa-spent">$0.0000</b></div>
+          <div class="timer-box"><span id="lbl-oa-budget">Monthly Budget</span><b id="oa-budget">$20.00</b></div>
+        </div>
+        <div class="bar-bg" style="margin-top:10px"><div id="oa-bar" class="bar-fg" style="width:0%;background:var(--openai)"></div></div>
+        <form id="oa-form" style="margin-top:10px">
+          <div class="form-grid">
+            <label>OpenAI API Key (stored locally)<input id="oa-key" type="password" placeholder="sk-..."></label>
+            <label>Monthly Budget ($)<input id="oa-bgt" type="number" step="1" min="0" value="20"></label>
+          </div>
+          <div class="actions" style="margin-top:8px">
+            <button type="submit" class="btn primary" id="btn-oa-save">Save & Verify</button>
+            <button type="button" class="btn" id="btn-oa-reset">Reset Spend</button>
+            <button type="button" class="btn danger" id="btn-oa-clear">Clear Key</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span id="lbl-oa-ask">Quick ChatGPT Test</span></div>
+        <form id="ask-form">
+          <label>Model
+            <select id="ask-model">
+              <option value="gpt-4o-mini">gpt-4o-mini (Fast / Low cost)</option>
+              <option value="gpt-4o">gpt-4o</option>
+            </select>
+          </label>
+          <label style="margin-top:6px">Prompt<textarea id="ask-prompt" rows="3" placeholder="Ask something..."></textarea></label>
+          <div class="actions" style="margin-top:8px">
+            <button type="submit" class="btn primary" id="btn-ask">Send</button>
+          </div>
+        </form>
+        <div id="ask-reply" class="reply-box" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: OLLAMA -->
+  <section id="tab-ollama" hidden>
+    <div class="card">
+      <div class="card-title"><span>Ollama Local Models (127.0.0.1:11434)</span><button id="btn-ollama" class="btn primary">↻ Check</button></div>
+      <div id="ollama-body" class="empty">Click "Check" to scan local Ollama models.</div>
+    </div>
+  </section>
+
+  <p id="status" class="status-line"></p>
+  <script type="module" src="./client.js"></script>
+</body>
+</html>

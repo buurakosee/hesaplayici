@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+import { startStdioServer } from "../src/server.js";
+
+startStdioServer().catch((err) => {
+  console.error("AI Pulse server error:", err);
+  process.exit(1);
+});

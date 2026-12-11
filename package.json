@@ -1,0 +1,22 @@
+{
+  "name": "ai-pulse",
+  "version": "1.0.0",
+  "description": "Local multi-provider AI quota, cost & reset tracker MCP App for Google Antigravity (Antigravity / OpenAI / Ollama)",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ai-pulse-server": "./bin/ai-pulse-server"
+  },
+  "scripts": {
+    "build": "node scripts/build-ui.js",
+    "test": "node --test test/*.test.js",
+    "start": "node bin/ai-pulse-server"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.12.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

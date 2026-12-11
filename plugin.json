@@ -1,0 +1,6 @@
+{
+  "name": "ai-pulse",
+  "version": "1.0.0",
+  "description": "AI Pulse — Local multi-provider AI quota, cost & reset tracker (Antigravity, OpenAI/ChatGPT, Ollama) with EN/TR UI.",
+  "author": "Burak Köse <https://github.com/buurakosee>"
+}
