@@ -15,6 +15,13 @@ const I18N = {
     resetLbl: "Yenilenme:", notDefined: "Bu planda tanımlı değil",
     ready: "Hazır",
     empty: "Henüz hesap yok. Başlamak için 'Yenile' veya '+ Hesap Ekle'ye tıklayın.",
+    mNew: "Yeni Hesap Ekle", mEdit: "Hesabı Düzenle",
+    mlLabel: "Görünen Ad", mlEmail: "E-posta", mlPlan: "Plan",
+    mlGem: "Gemini Kota:", mlCla: "Claude Kota:",
+    mlFam: "Aile Grubu (İsteğe bağlı — ortak kota grubu)",
+    mlFamPh: "Örn: aile-1 (boş bırakılabilir)",
+    mlReset: "Yenilenme Zamanı", mlNotes: "Notlar",
+    mCancel: "Vazgeç", mSave: "Kaydet",
   },
   en: {
     sub: "Live In-App Tracker · Plate Medya Prodüksiyon",
@@ -27,6 +34,13 @@ const I18N = {
     resetLbl: "Resets in:", notDefined: "Not available in this plan",
     ready: "Ready",
     empty: "No accounts yet. Click 'Refresh' or '+ Add Account' to start.",
+    mNew: "Add New Account", mEdit: "Edit Account",
+    mlLabel: "Display Name", mlEmail: "Email", mlPlan: "Plan",
+    mlGem: "Gemini Quota:", mlCla: "Claude Quota:",
+    mlFam: "Family Group (Optional — shared quota)",
+    mlFamPh: "e.g. family-1 (optional)",
+    mlReset: "Reset Time", mlNotes: "Notes",
+    mCancel: "Cancel", mSave: "Save",
   },
 };
 
@@ -211,6 +225,7 @@ function render() {
       </div>
       ${quotaBlock("Gemini Kota", a.geminiPct, a.fiveHourResetAt, "bar-gem")}
       ${quotaBlock("Claude Kota", a.claudePct, null, "bar-cla")}
+      ${a.notes ? `<div class="kpi-sub" style="font-style:italic">${esc(a.notes)}</div>` : ""}
       <div class="card-actions">
         <button class="mini-btn" data-edit="${esc(a.id)}">${esc(t.edit)}</button>
         ${!a.active ? `<button class="mini-btn" data-activate="${esc(a.id)}">${esc(t.setActive)}</button>` : ""}
@@ -243,17 +258,45 @@ async function call(tool, args = {}) {
   return res;
 }
 
+function toLocalDatetimeValue(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function syncPlanUi() {
+  const tier = $("f-tier").value;
+  $("cla-row").hidden = tier === "Free";
+}
+
 function openModal(acc = null) {
+  const t = T();
+  $("m-title").textContent = acc ? t.mEdit : t.mNew;
+  $("ml-label").textContent = t.mlLabel;
+  $("ml-email").textContent = t.mlEmail;
+  $("ml-plan").textContent = t.mlPlan;
+  $("ml-gem").textContent = t.mlGem;
+  $("ml-cla").textContent = t.mlCla;
+  $("ml-fam").textContent = t.mlFam;
+  $("f-fam").placeholder = t.mlFamPh;
+  $("ml-reset").textContent = t.mlReset;
+  $("ml-notes").textContent = t.mlNotes;
+  $("m-cancel").textContent = t.mCancel;
+  $("m-save").textContent = t.mSave;
+
   $("f-id").value = acc?.id || "";
   $("f-label").value = acc?.label || "";
   $("f-email").value = acc?.email || "";
-  $("f-tier").value = acc?.tier || "Pro";
+  $("f-tier").value = acc?.tier || "Free";
   $("f-fam").value = acc?.familyGroup || "";
   $("f-gem").value = acc?.geminiPct ?? 100;
-  $("f-cla-na").checked = acc ? acc.claudePct === null : false;
+  $("f-gem-val").textContent = `${$("f-gem").value}%`;
   $("f-cla").value = acc?.claudePct ?? 100;
-  $("f-cla").disabled = $("f-cla-na").checked;
-  $("f-rh").value = 0; $("f-rm").value = 0;
+  $("f-cla-val").textContent = `${$("f-cla").value}%`;
+  $("f-reset").value = toLocalDatetimeValue(acc?.fiveHourResetAt);
+  $("f-notes").value = acc?.notes || "";
+  syncPlanUi();
   $("modal-bg").classList.add("open");
 }
 
@@ -273,24 +316,31 @@ document.querySelectorAll(".nav-tab").forEach((b) => {
 });
 $("q-search").addEventListener("input", (e) => { searchTerm = e.target.value.trim().toLowerCase(); render(); });
 $("q-sort").addEventListener("change", (e) => { sortMode = e.target.value; render(); });
-$("f-cla-na").addEventListener("change", (e) => { $("f-cla").disabled = e.target.checked; });
+$("f-tier").addEventListener("change", syncPlanUi);
+$("f-gem").addEventListener("input", (e) => ($("f-gem-val").textContent = `${e.target.value}%`));
+$("f-cla").addEventListener("input", (e) => ($("f-cla-val").textContent = `${e.target.value}%`));
 
 $("btn-add").addEventListener("click", () => openModal(null));
 $("m-cancel").addEventListener("click", () => $("modal-bg").classList.remove("open"));
+$("m-close").addEventListener("click", () => $("modal-bg").classList.remove("open"));
+$("modal-bg").addEventListener("click", (e) => {
+  if (e.target.id === "modal-bg") $("modal-bg").classList.remove("open");
+});
 $("acc-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const rh = parseInt($("f-rh").value, 10) || 0;
-  const rm = parseInt($("f-rm").value, 10) || 0;
-  const resetAt = rh > 0 || rm > 0 ? new Date(Date.now() + (rh * 60 + rm) * 60000).toISOString() : undefined;
+  const resetVal = $("f-reset").value;
+  const resetAt = resetVal ? new Date(resetVal).toISOString() : null;
+  const tier = $("f-tier").value;
   await call("pulse_save_account", {
     id: $("f-id").value || undefined,
     label: $("f-label").value,
     email: $("f-email").value,
-    tier: $("f-tier").value,
+    tier,
     familyGroup: $("f-fam").value,
     geminiPct: Number($("f-gem").value),
-    claudePct: $("f-cla-na").checked ? null : Number($("f-cla").value),
+    claudePct: tier === "Free" ? null : Number($("f-cla").value),
     fiveHourResetAt: resetAt,
+    notes: $("f-notes").value,
     active: !$("f-id").value,
   });
   $("modal-bg").classList.remove("open");

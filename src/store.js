@@ -112,6 +112,7 @@ export class PulseStore {
       claudePct: input.claudePct === null ? null : (input.claudePct !== undefined ? clampPct(input.claudePct) : (existing.claudePct ?? 100)),
       fiveHourResetAt: input.fiveHourResetAt ?? existing.fiveHourResetAt ?? null,
       weeklyResetAt: input.weeklyResetAt ?? existing.weeklyResetAt ?? null,
+      notes: String(input.notes ?? existing.notes ?? "").trim(),
       active: input.active !== undefined ? Boolean(input.active) : Boolean(existing.active),
       updatedAt: now,
     };

@@ -189,16 +189,35 @@
 
     /* MODAL */
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(4px);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(5px);
       display: none; place-items: center; padding: 16px; z-index: 50;
     }
     .modal-bg.open { display: grid; }
     .modal {
-      width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px;
+      width: 100%; max-width: 490px; background: #14171f; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
     }
-    .modal h2 { margin: 0 0 10px; font-size: 15px; }
-    .form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .modal-x {
+      width: 30px; height: 30px; border-radius: 8px; background: #1c212c;
+      border: 1px solid rgba(147,197,253,0.4); color: var(--text); cursor: pointer;
+      display: grid; place-items: center; font-size: 14px; line-height: 1;
+    }
+    .modal-x:hover { border-color: #93c5fd; background: #232938; }
+    .modal label.fld { font-size: 12px; font-weight: 600; color: var(--text); margin-top: 10px; }
+    .modal .inp {
+      background: #1d212b; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 9px; padding: 9px 11px; margin-top: 5px; font-size: 13px; color: var(--text);
+    }
+    .modal .inp:focus { outline: none; border-color: #60a5fa; }
+    .range-wrap { display: flex; align-items: center; height: 38px; margin-top: 5px; }
+    .range-inp { width: 100%; accent-color: #60a5fa; cursor: pointer; }
+    .modal-foot {
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     .status-line { font-size: 11px; color: var(--muted); margin-top: 10px; min-height: 15px; }
     .empty { text-align: center; padding: 26px; color: var(--muted); }
@@ -317,31 +336,45 @@
   <!-- ADD / EDIT MODAL -->
   <div id="modal-bg" class="modal-bg">
     <div class="modal">
-      <h2 id="m-title">Hesap Ekle / Düzenle</h2>
+      <div class="modal-head">
+        <h2 id="m-title">Yeni Hesap Ekle</h2>
+        <button type="button" class="modal-x" id="m-close" aria-label="Kapat">✕</button>
+      </div>
       <form id="acc-form">
         <input type="hidden" id="f-id">
         <div class="form-2">
-          <label class="fld">Ad / Etiket<input id="f-label" class="inp" placeholder="Plate Medya"></label>
-          <label class="fld">E-posta<input id="f-email" class="inp" type="email" required placeholder="ad@gmail.com"></label>
+          <label class="fld"><span id="ml-label">Görünen Ad</span><input id="f-label" class="inp"></label>
+          <label class="fld"><span id="ml-email">E-posta</span><input id="f-email" class="inp" type="email" required></label>
         </div>
         <div class="form-2">
-          <label class="fld">Plan<select id="f-tier" class="inp"><option>Pro</option><option>Plus</option><option>Free</option></select></label>
-          <label class="fld">Aile Grubu<input id="f-fam" class="inp" placeholder="ör. Aile Grubu"></label>
+          <label class="fld"><span id="ml-plan">Plan</span>
+            <select id="f-tier" class="inp">
+              <option value="Free">Free</option>
+              <option value="Plus">Plus</option>
+              <option value="Pro">Pro</option>
+            </select>
+          </label>
+          <label class="fld"><span id="ml-gem">Gemini Kota:</span> <b id="f-gem-val">100%</b>
+            <div class="range-wrap"><input id="f-gem" class="range-inp" type="range" min="0" max="100" value="100"></div>
+          </label>
         </div>
-        <div class="form-2">
-          <label class="fld">Gemini Kota (%)<input id="f-gem" class="inp" type="number" min="0" max="100" value="100"></label>
-          <label class="fld">Claude Kota (%)<input id="f-cla" class="inp" type="number" min="0" max="100" value="100"></label>
+        <div id="cla-row" hidden>
+          <label class="fld"><span id="ml-cla">Claude Kota:</span> <b id="f-cla-val">100%</b>
+            <div class="range-wrap"><input id="f-cla" class="range-inp" type="range" min="0" max="100" value="100"></div>
+          </label>
         </div>
-        <label class="fld" style="display:flex;align-items:center;gap:6px;margin-top:8px">
-          <input id="f-cla-na" type="checkbox" style="width:auto"> Claude bu planda tanımlı değil
+        <label class="fld"><span id="ml-fam">Aile Grubu (İsteğe bağlı — ortak kota grubu)</span>
+          <input id="f-fam" class="inp" placeholder="Örn: aile-1 (boş bırakılabilir)">
         </label>
-        <div class="form-2">
-          <label class="fld">Yenilenmeye Kalan (Saat)<input id="f-rh" class="inp" type="number" min="0" max="168" value="0"></label>
-          <label class="fld">Dakika<input id="f-rm" class="inp" type="number" min="0" max="59" value="0"></label>
-        </div>
-        <div class="top-actions" style="margin-top:12px;justify-content:flex-end">
-          <button type="button" class="pill" id="m-cancel">İptal</button>
-          <button type="submit" class="pill primary">Kaydet</button>
+        <label class="fld"><span id="ml-reset">Yenilenme Zamanı</span>
+          <input id="f-reset" class="inp" type="datetime-local">
+        </label>
+        <label class="fld"><span id="ml-notes">Notlar</span>
+          <textarea id="f-notes" class="inp" rows="2"></textarea>
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="pill" id="m-cancel">Vazgeç</button>
+          <button type="submit" class="pill primary" id="m-save">Kaydet</button>
         </div>
       </form>
     </div>
