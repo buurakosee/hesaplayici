@@ -129,14 +129,15 @@ function sparklineSvg(history) {
   return `<svg viewBox="0 0 140 40">${poly((p) => p.geminiPct, "#22d3ee")}${poly((p) => p.claudePct, "#fb923c")}</svg>`;
 }
 
-function quotaBlock(label, pct, resetIso, barCls) {
+function quotaBlock(label, pct, resetIso, barCls, weeklyPct = null) {
   const t = T();
   if (pct === null) {
     return `<div class="q-block"><div class="q-head"><span>${label}</span><b>—</b></div><div class="kpi-sub">${esc(t.notDefined)}</div></div>`;
   }
   const cls = pct <= 10 ? "bar-low" : barCls;
+  const wkTxt = weeklyPct !== null && weeklyPct !== undefined ? ` <span style="color:var(--muted);font-weight:500;font-size:10.5px">(Hft: %${weeklyPct})</span>` : "";
   return `<div class="q-block">
-    <div class="q-head"><span>${label}</span><b>%${pct}</b></div>
+    <div class="q-head"><span>${label}${wkTxt}</span><b>%${pct}</b></div>
     <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
     ${resetIso ? `<div class="q-foot"><span>${esc(t.resetLbl)} ${esc(fmtCountdown(resetIso))}</span><span>${esc(fmtResetDate(resetIso))}</span></div>` : ""}
   </div>`;
@@ -258,8 +259,8 @@ function render() {
       <div class="kpi-label"><span>${esc(t.activeAcc)}</span>${active ? `<span class="tier-badge">${esc(active.tier)}</span>` : ""}</div>
       ${active ? `
         <div class="email-big">${esc(active.email)}</div>
-        ${quotaBlock("Gemini Kota", active.geminiPct, active.fiveHourResetAt, "bar-gem")}
-        ${quotaBlock("Claude Kota", active.claudePct, active.fiveHourResetAt, "bar-cla")}
+        ${quotaBlock("Gemini Kota", active.geminiPct, active.fiveHourResetAt, "bar-gem", active.geminiWeeklyPct)}
+        ${quotaBlock("Claude Kota", active.claudePct, active.claudeResetAt || active.fiveHourResetAt, "bar-cla", active.claudeWeeklyPct)}
         <button class="mini-btn" data-edit="${esc(active.id)}">${esc(t.edit)}</button>
       ` : `<div class="kpi-sub">${esc(t.empty)}</div>`}
     </div>
@@ -339,12 +340,13 @@ function render() {
         ${a.familyGroup ? `<span class="tag fam">👨‍👩‍👧 ${esc(a.familyGroup)}</span>` : ""}
         <span class="tag ${stTag[0]}">${esc(stTag[1])}</span>
       </div>
-      ${quotaBlock("Gemini Kota", a.geminiPct, a.fiveHourResetAt, "bar-gem")}
-      ${quotaBlock("Claude Kota", a.claudePct, null, "bar-cla")}
+      ${quotaBlock("Gemini Kota", a.geminiPct, a.fiveHourResetAt, "bar-gem", a.geminiWeeklyPct)}
+      ${quotaBlock("Claude Kota", a.claudePct, a.claudeResetAt, "bar-cla", a.claudeWeeklyPct)}
       ${a.notes ? `<div class="kpi-sub" style="font-style:italic">${esc(a.notes)}</div>` : ""}
       <div class="card-actions">
         <button class="mini-btn" data-edit="${esc(a.id)}">${esc(t.edit)}</button>
-        <button class="mini-btn" data-ext="https://accounts.google.com">Google ↗</button>
+        <button class="mini-btn" data-ext="https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(a.email)}&continue=https%3A%2F%2Fmyaccount.google.com" title="${esc(a.email)} Google doğrulama">Google ↗</button>
+        <button class="mini-btn" data-oauth="${esc(a.email)}" title="OAuth ile yenile & ölç">🔐 Ölç</button>
         <button class="mini-btn" data-5h="${esc(a.id)}">${esc(t.set5h)}</button>
         ${!a.active ? `<button class="mini-btn" data-activate="${esc(a.id)}">${esc(t.setActive)}</button>` : ""}
         <button class="mini-btn" data-del="${esc(a.id)}" style="margin-left:auto;color:#f87171">✕</button>
@@ -453,8 +455,16 @@ document.body.addEventListener("click", async (e) => {
   if (ext) { e.preventDefault(); return openExternal(ext.dataset.ext); }
   const jump = e.target.closest("[data-jump]");
   if (jump) return switchTab(jump.dataset.jump, jump.dataset.mkey || jump.dataset.jump);
-  const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy],[data-5h],[data-preset],[data-pclear]");
+  const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy],[data-5h],[data-preset],[data-pclear],[data-oauth]");
   if (!t) return;
+  if (t.dataset.oauth) {
+    setStatus(`Tarayıcıda ${t.dataset.oauth} ile Google OAuth doğrulaması bekleniyor...`);
+    try {
+      const res = await call("pulse_oauth_login");
+      const agy = res?.structuredContent?.agy;
+      setStatus(agy?.loggedIn ? `✅ Doğrulandı ve ölçüldü: ${agy.email} (🟢 %${agy.geminiPct} · 🟠 %${agy.claudePct ?? "-"})` : "OAuth doğrulaması tamamlanmadı.");
+    } catch (err) { setStatus("OAuth hatası: " + err.message); }
+  }
   if (t.dataset.filter) { filterMode = t.dataset.filter; render(); }
   if (t.dataset.edit) openModal(state.accounts.find((x) => x.id === t.dataset.edit));
   if (t.dataset.activate) {
@@ -490,7 +500,16 @@ $("btn-agy").addEventListener("click", async () => {
   setStatus("agy eşitleniyor...");
   const res = await call("pulse_refresh_agy");
   autoSec = 60;
-  setStatus(res?.structuredContent?.agy?.loggedIn ? `Eşitlendi: ${res.structuredContent.agy.email}` : "agy CLI oturumu bulunamadı.");
+  const agy = res?.structuredContent?.agy;
+  setStatus(agy?.loggedIn ? `Eşitlendi: ${agy.email} (🟢 %${agy.geminiPct}${agy.claudePct !== null ? ` · 🟠 %${agy.claudePct}` : ""})` : "agy CLI oturumu bulunamadı.");
+});
+$("btn-oauth").addEventListener("click", async () => {
+  setStatus("Tarayıcıda Google OAuth girişi açılıyor...");
+  try {
+    const res = await call("pulse_oauth_login");
+    const agy = res?.structuredContent?.agy;
+    setStatus(agy?.loggedIn ? `✅ Doğrulandı ve ölçüldü: ${agy.email} (🟢 %${agy.geminiPct} · 🟠 %${agy.claudePct ?? "-"})` : "OAuth girişi iptal edildi.");
+  } catch (err) { setStatus("OAuth hatası: " + err.message); }
 });
 
 $("ask-form").addEventListener("submit", async (e) => {

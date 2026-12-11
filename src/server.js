@@ -10,7 +10,7 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { API_PROVIDERS, PulseStore } from "./store.js";
-import { queryAgyCli, queryOllama, runOllamaPrompt, runProviderPrompt, verifyProviderKey } from "./providers.js";
+import { queryAgyCli, queryOllama, runOllamaPrompt, runProviderPrompt, verifyProviderKey, loginWithAgyOAuth } from "./providers.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_URI = "ui://hesaplayici/app.html";
@@ -106,6 +106,7 @@ function buildTools(accounts) {
     },
     { name: "pulse_get_state", title: "Get state", description: "App-only state", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_refresh_agy", title: "Refresh agy", description: "App-only agy sync", inputSchema: { type: "object" }, _meta: APP_ONLY },
+    { name: "pulse_oauth_login", title: "OAuth login via agy", description: "App-only official agy login + usage sync", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_save_account", title: "Save account", description: "App-only save account", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_delete_account", title: "Delete account", description: "App-only delete account", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_save_provider", title: "Save API provider", description: "App-only save OpenAI/Anthropic/Gemini", inputSchema: { type: "object" }, _meta: APP_ONLY },
@@ -209,8 +210,11 @@ export function createPulseServer(dataDir) {
           email: agy.email,
           tier: agy.tier,
           geminiPct: agy.geminiPct,
+          geminiWeeklyPct: agy.geminiWeeklyPct,
           claudePct: agy.claudePct,
+          claudeWeeklyPct: agy.claudeWeeklyPct,
           fiveHourResetAt: agy.fiveHourResetAt,
+          claudeResetAt: agy.claudeResetAt,
           weeklyResetAt: agy.weeklyResetAt,
           familyGroup: agy.familyGroup,
           active: true,
@@ -219,6 +223,28 @@ export function createPulseServer(dataDir) {
         return { content: [{ type: "text", text: "agy_synced" }], structuredContent: { ...view, agy } };
       }
       return { content: [{ type: "text", text: "agy_not_logged_in" }], structuredContent: { ...store.publicView(store.load()), agy } };
+    }
+
+    if (name === "pulse_oauth_login") {
+      const agy = await loginWithAgyOAuth();
+      if (agy.loggedIn && agy.email) {
+        const view = store.upsertAccount({
+          email: agy.email,
+          tier: agy.tier,
+          geminiPct: agy.geminiPct,
+          geminiWeeklyPct: agy.geminiWeeklyPct,
+          claudePct: agy.claudePct,
+          claudeWeeklyPct: agy.claudeWeeklyPct,
+          fiveHourResetAt: agy.fiveHourResetAt,
+          claudeResetAt: agy.claudeResetAt,
+          weeklyResetAt: agy.weeklyResetAt,
+          familyGroup: agy.familyGroup,
+          active: true,
+        });
+        notifyTools();
+        return { content: [{ type: "text", text: "oauth_synced" }], structuredContent: { ...view, agy } };
+      }
+      return { content: [{ type: "text", text: "oauth_cancelled" }], structuredContent: { ...store.publicView(store.load()), agy } };
     }
 
     if (name === "pulse_save_account") {

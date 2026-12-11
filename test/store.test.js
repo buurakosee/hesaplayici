@@ -68,14 +68,39 @@ test("PulseStore syncs familyGroup, records history, and masks all provider keys
   }
 });
 
-test("parseAgyStatus and parseAgyUsage extract fields", () => {
-  const st = parseAgyStatus("Logged in as burak@example.com (Pro)");
+test("parseAgyStatus and parseAgyUsage extract real CLI output fields", () => {
+  const st = parseAgyStatus("Signed in as burqose@gmail.com (Google OAuth).");
   assert.equal(st.loggedIn, true);
-  assert.equal(st.email, "burak@example.com");
-  assert.equal(st.tier, "Pro");
+  assert.equal(st.email, "burqose@gmail.com");
 
-  const us = parseAgyUsage(JSON.stringify({ gemini: { remainingPct: 84 }, claude: { remainingPct: 68 }, isPro: true }));
-  assert.equal(us.geminiPct, 84);
-  assert.equal(us.claudePct, 68);
-  assert.equal(us.tier, "Pro");
+  const realUsage = {
+    command: {
+      name: "usage",
+      data: {
+        groups: [
+          {
+            name: "Gemini Models",
+            buckets: [
+              { window: "weekly", remaining_fraction: 0.8146, reset_time: "2026-12-16T14:57:36Z" },
+              { window: "5h", remaining_fraction: 0.6899, reset_time: "2026-12-11T16:34:04Z" },
+            ],
+          },
+          {
+            name: "Claude and GPT models",
+            buckets: [
+              { window: "weekly", remaining_fraction: 0.5994, reset_time: "2026-12-18T11:34:49Z" },
+              { window: "5h", remaining_fraction: 0.1989, reset_time: "2026-12-11T16:34:49Z" },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const us = parseAgyUsage(JSON.stringify(realUsage));
+  assert.equal(us.geminiPct, 69);
+  assert.equal(us.geminiWeeklyPct, 81);
+  assert.equal(us.claudePct, 20);
+  assert.equal(us.claudeWeeklyPct, 60);
+  assert.equal(us.fiveHourResetAt, "2026-12-11T16:34:04Z");
+  assert.equal(us.claudeResetAt, "2026-12-11T16:34:49Z");
 });

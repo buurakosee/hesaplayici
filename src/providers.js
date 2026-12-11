@@ -1,7 +1,23 @@
+import fs from "node:fs";
+import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+
+export function findAgyBin() {
+  if (process.env.AGY_BIN) return process.env.AGY_BIN;
+  const home = process.env.HOME || process.env.USERPROFILE || "";
+  const candidates = [
+    path.join(home, ".local", "bin", "agy"),
+    "/opt/homebrew/bin/agy",
+    "/usr/local/bin/agy",
+  ];
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) return p;
+  }
+  return "agy";
+}
 
 export function parseAgyStatus(stdout) {
   const text = String(stdout || "");
@@ -9,7 +25,7 @@ export function parseAgyStatus(stdout) {
   const tierMatch = text.match(/\b(Ultra|Workspace|API|Pro|Plus|Free)\b/i);
   const tierNorm = tierMatch
     ? (tierMatch[1].toUpperCase() === "API" ? "API" : tierMatch[1][0].toUpperCase() + tierMatch[1].slice(1).toLowerCase())
-    : "Free";
+    : null;
   return {
     loggedIn: Boolean(emailMatch),
     email: emailMatch ? emailMatch[1].toLowerCase() : null,
@@ -17,30 +33,85 @@ export function parseAgyStatus(stdout) {
   };
 }
 
+function pctFromFraction(f) {
+  const n = Number(f);
+  if (!Number.isFinite(n)) return 100;
+  return Math.max(0, Math.min(100, Math.round(n <= 1 ? n * 100 : n)));
+}
+
 export function parseAgyUsage(stdout) {
   const raw = JSON.parse(stdout);
+  const groups = raw?.command?.data?.groups;
+  if (Array.isArray(groups)) {
+    let geminiPct = 100, geminiWeeklyPct = null, fiveHourResetAt = null, weeklyResetAt = null;
+    let claudePct = null, claudeWeeklyPct = null, claudeResetAt = null;
+
+    for (const g of groups) {
+      const name = String(g.name || "").toLowerCase();
+      const buckets = Array.isArray(g.buckets) ? g.buckets : [];
+      const b5h = buckets.find((b) => b.window === "5h");
+      const bWk = buckets.find((b) => b.window === "weekly");
+
+      if (name.includes("gemini")) {
+        if (b5h) {
+          geminiPct = pctFromFraction(b5h.remaining_fraction);
+          fiveHourResetAt = b5h.reset_time || null;
+        }
+        if (bWk) {
+          geminiWeeklyPct = pctFromFraction(bWk.remaining_fraction);
+          weeklyResetAt = bWk.reset_time || null;
+        }
+      } else if (name.includes("claude")) {
+        if (b5h) {
+          claudePct = pctFromFraction(b5h.remaining_fraction);
+          claudeResetAt = b5h.reset_time || null;
+        }
+        if (bWk) {
+          claudeWeeklyPct = pctFromFraction(bWk.remaining_fraction);
+          if (!weeklyResetAt) weeklyResetAt = bWk.reset_time || null;
+        }
+      }
+    }
+    return {
+      geminiPct,
+      geminiWeeklyPct,
+      claudePct,
+      claudeWeeklyPct,
+      fiveHourResetAt,
+      claudeResetAt,
+      weeklyResetAt,
+      tier: claudePct !== null ? "Pro" : "Free",
+      familyGroup: "",
+    };
+  }
+
+  // Yedek düz JSON desteği
   const gemini = raw.gemini?.remainingPct ?? raw.geminiRemainingPct ?? raw.gemini ?? 100;
   const claude = raw.claude?.remainingPct ?? raw.claudeRemainingPct ?? raw.claude ?? 100;
   const tier = raw.tier || raw.plan || (raw.isPro ? "Pro" : undefined);
   return {
     geminiPct: Number(gemini),
+    geminiWeeklyPct: null,
     claudePct: Number(claude),
+    claudeWeeklyPct: null,
     tier,
     fiveHourResetAt: raw.fiveHourResetAt || raw.reset5h || null,
+    claudeResetAt: null,
     weeklyResetAt: raw.weeklyResetAt || raw.resetWeekly || null,
     familyGroup: raw.familyGroup || "",
   };
 }
 
 export async function queryAgyCli() {
+  const agy = findAgyBin();
   try {
-    const { stdout: statusOut } = await execFileAsync("agy", ["login", "--status"], { timeout: 4000 });
+    const { stdout: statusOut } = await execFileAsync(agy, ["login", "--status"], { timeout: 5000 });
     const status = parseAgyStatus(statusOut);
     if (!status.loggedIn) return { available: true, loggedIn: false };
 
     let usage = { geminiPct: 100, claudePct: 100 };
     try {
-      const { stdout: usageOut } = await execFileAsync("agy", ["usage", "--json"], { timeout: 5000 });
+      const { stdout: usageOut } = await execFileAsync(agy, ["usage", "--json"], { timeout: 8000 });
       usage = parseAgyUsage(usageOut);
     } catch {
       // agy usage --json opsiyonel
@@ -49,16 +120,25 @@ export async function queryAgyCli() {
       available: true,
       loggedIn: true,
       email: status.email,
-      tier: usage.tier || status.tier,
+      tier: status.tier || usage.tier || "Free",
       geminiPct: usage.geminiPct,
+      geminiWeeklyPct: usage.geminiWeeklyPct ?? null,
       claudePct: usage.claudePct,
-      fiveHourResetAt: usage.fiveHourResetAt,
-      weeklyResetAt: usage.weeklyResetAt,
+      claudeWeeklyPct: usage.claudeWeeklyPct ?? null,
+      fiveHourResetAt: usage.fiveHourResetAt || null,
+      claudeResetAt: usage.claudeResetAt || null,
+      weeklyResetAt: usage.weeklyResetAt || null,
       familyGroup: usage.familyGroup || "",
     };
   } catch (err) {
     return { available: false, loggedIn: false, error: err.code === "ENOENT" ? "agy_not_found" : err.message };
   }
+}
+
+export async function loginWithAgyOAuth() {
+  const agy = findAgyBin();
+  await execFileAsync(agy, ["login"], { timeout: 120000 });
+  return queryAgyCli();
 }
 
 export async function verifyProviderKey(provider, apiKey) {
