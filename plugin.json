@@ -1,7 +1,18 @@
 {
   "name": "hesaplayici",
+  "displayName": "Hesaplayıcı",
   "version": "1.2.0",
-  "description": "Hesaplayıcı — Antigravity içi canlı kota, yenilenme ve çoklu AI takip eklentisi (Burak Köse · https://koseburak.com)",
-  "author": "Burak Köse <https://koseburak.com>",
-  "logo": "assets/logo.svg"
+  "description": "Hesaplayıcı — Antigravity içi canlı kota, yenilenme, maliyet ve paralel AI Arena MCP eklentisi (Burak Köse · https://koseburak.com)",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Burak Köse",
+    "url": "https://koseburak.com"
+  },
+  "homepage": "https://koseburak.com",
+  "repository": "https://github.com/buurakosee/hesaplayici",
+  "suggestedPrompts": [
+    "Open Hesaplayıcı to check Gemini and Claude quotas",
+    "Check my current AI quota status across accounts",
+    "Compare an answer from ChatGPT, Claude, and Ollama"
+  ]
 }
