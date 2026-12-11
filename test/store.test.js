@@ -31,26 +31,34 @@ test("formatEntrypointTitle includes active user's quota percentages", () => {
   );
 });
 
-test("PulseStore starts clean, syncs familyGroup, and hides raw apiKey in publicView", () => {
+test("PulseStore syncs familyGroup, records history, and masks all provider keys", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pulse-"));
   try {
     const store = new PulseStore(dir);
     assert.deepEqual(store.load().accounts, []);
 
     store.upsertAccount({ email: "a@test.com", tier: "Pro", familyGroup: "fam1", geminiPct: 80, claudePct: 60, active: true });
+    store.upsertAccount({ email: "a@test.com", tier: "Pro", familyGroup: "fam1", geminiPct: 65, claudePct: 45, active: true });
     const view = store.upsertAccount({ email: "b@test.com", tier: "Ultra", familyGroup: "fam1", geminiPct: 50, claudePct: 40, active: false });
+
     assert.equal(view.accounts.length, 2);
-    assert.equal(view.accounts[1].tier, "Ultra");
+    assert.equal(view.accounts[0].history.length, 2);
     assert.equal(view.accounts[0].geminiPct, 50);
-    assert.equal(view.accounts[0].claudePct, 40);
+    assert.equal(view.accounts[1].tier, "Ultra");
 
     const state = store.load();
     state.openai.apiKey = "sk-secret-value-9999";
+    state.anthropic.apiKey = "sk-ant-secret-8888";
+    state.gemini.apiKey = "AIzaSecretKey-7777";
     store.save(state);
     const pub = store.publicView(store.load());
-    assert.equal(pub.openai.configured, true);
+
     assert.equal(pub.openai.maskedKey, "sk-sec••••9999");
+    assert.equal(pub.anthropic.maskedKey, "sk-ant••••8888");
+    assert.equal(pub.gemini.maskedKey, "AIzaSe••••7777");
     assert.equal("apiKey" in pub.openai, false);
+    assert.equal("apiKey" in pub.anthropic, false);
+    assert.equal("apiKey" in pub.gemini, false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

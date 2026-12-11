@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 echo.
 echo ============================================================
 echo   Hesaplayici - Antigravity Coklu AI Kota Takibi
-echo   Burak Kose - Plate Medya Produksiyon tarafindan hazirlanmistir.
+echo   Burak Kose tarafindan hazirlanmistir. (https://koseburak.com)
 echo ============================================================
 echo.
 where node >nul 2>nul
@@ -24,6 +24,7 @@ if "%CHOICE%"=="2" set "LANG_CHOICE=en"
 set "TARGET=%USERPROFILE%\.gemini\config\plugins\hesaplayici"
 if not exist "%TARGET%" mkdir "%TARGET%"
 
+xcopy /E /I /Y "%~dp0assets" "%TARGET%\assets" >nul
 xcopy /E /I /Y "%~dp0bin" "%TARGET%\bin" >nul
 xcopy /E /I /Y "%~dp0src" "%TARGET%\src" >nul
 xcopy /E /I /Y "%~dp0scripts" "%TARGET%\scripts" >nul

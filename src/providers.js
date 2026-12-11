@@ -43,7 +43,7 @@ export async function queryAgyCli() {
       const { stdout: usageOut } = await execFileAsync("agy", ["usage", "--json"], { timeout: 5000 });
       usage = parseAgyUsage(usageOut);
     } catch {
-      // agy usage --json opsiyonel; yalnızca giriş bilgisini döndür
+      // agy usage --json opsiyonel
     }
     return {
       available: true,
@@ -61,46 +61,107 @@ export async function queryAgyCli() {
   }
 }
 
-export async function verifyOpenAIKey(apiKey) {
-  const res = await fetch("https://api.openai.com/v1/models", {
-    headers: { Authorization: `Bearer ${apiKey}` },
-    signal: AbortSignal.timeout(6000),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`OpenAI HTTP ${res.status}: ${body.slice(0, 120)}`);
+export async function verifyProviderKey(provider, apiKey) {
+  if (provider === "openai") {
+    const res = await fetch("https://api.openai.com/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
+    const data = await res.json();
+    return { status: "connected", modelCount: Array.isArray(data.data) ? data.data.length : 0 };
   }
-  const data = await res.json();
-  const count = Array.isArray(data.data) ? data.data.length : 0;
-  return { status: "connected", modelCount: count };
+
+  if (provider === "anthropic") {
+    const res = await fetch("https://api.anthropic.com/v1/models", {
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
+    const data = await res.json();
+    return { status: "connected", modelCount: Array.isArray(data.data) ? data.data.length : 0 };
+  }
+
+  if (provider === "gemini") {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+    const data = await res.json();
+    return { status: "connected", modelCount: Array.isArray(data.models) ? data.models.length : 0 };
+  }
+
+  throw new Error(`Unsupported provider: ${provider}`);
 }
 
-export async function runOpenAIPrompt(apiKey, prompt, model = "gpt-4o-mini") {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 400,
-    }),
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`OpenAI HTTP ${res.status}: ${body.slice(0, 140)}`);
+export async function runProviderPrompt(provider, apiKey, prompt, model) {
+  if (provider === "openai") {
+    const m = model || "gpt-4o-mini";
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: m, messages: [{ role: "user", content: prompt }], max_tokens: 400 }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
+    const data = await res.json();
+    const inTok = data.usage?.prompt_tokens || 0;
+    const outTok = data.usage?.completion_tokens || 0;
+    const rates = m.includes("4o-mini") ? [0.15, 0.6] : [2.5, 10];
+    return {
+      reply: data.choices?.[0]?.message?.content || "",
+      tokens: inTok + outTok,
+      estCostUsd: (inTok * rates[0] + outTok * rates[1]) / 1_000_000,
+    };
   }
-  const data = await res.json();
-  const reply = data.choices?.[0]?.message?.content || "";
-  const inTok = data.usage?.prompt_tokens || 0;
-  const outTok = data.usage?.completion_tokens || 0;
-  // Yaklaşık maliyet (gpt-4o-mini: $0.15/1M in, $0.60/1M out; gpt-4o: $2.50/1M in, $10/1M out)
-  const rates = model.includes("4o-mini") ? [0.15, 0.6] : [2.5, 10];
-  const estCostUsd = (inTok * rates[0] + outTok * rates[1]) / 1_000_000;
-  return { reply, tokens: inTok + outTok, estCostUsd };
+
+  if (provider === "anthropic") {
+    const m = model || "claude-3-5-haiku-latest";
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ model: m, max_tokens: 400, messages: [{ role: "user", content: prompt }] }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
+    const data = await res.json();
+    const inTok = data.usage?.input_tokens || 0;
+    const outTok = data.usage?.output_tokens || 0;
+    const rates = m.includes("haiku") ? [0.8, 4] : [3, 15];
+    return {
+      reply: data.content?.[0]?.text || "",
+      tokens: inTok + outTok,
+      estCostUsd: (inTok * rates[0] + outTok * rates[1]) / 1_000_000,
+    };
+  }
+
+  if (provider === "gemini") {
+    const m = model || "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+    const data = await res.json();
+    const reply = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+    const inTok = data.usageMetadata?.promptTokenCount || 0;
+    const outTok = data.usageMetadata?.candidatesTokenCount || 0;
+    const rates = m.includes("flash") ? [0.15, 0.6] : [1.25, 10];
+    return {
+      reply,
+      tokens: inTok + outTok,
+      estCostUsd: (inTok * rates[0] + outTok * rates[1]) / 1_000_000,
+    };
+  }
+
+  throw new Error(`Unsupported provider: ${provider}`);
 }
 
 export async function queryOllama() {

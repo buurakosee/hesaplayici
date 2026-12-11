@@ -14,8 +14,8 @@ done
 echo ""
 echo "╔══════════════════════════════════════════════════════════╗"
 echo "║  ⚡ Hesaplayıcı — Antigravity Çoklu AI Kota Takibi       ║"
-echo "║  Burak Köse · Plate Medya Prodüksiyon tarafından         ║"
-echo "║  hazırlanmıştır. (https://github.com/buurakosee)         ║"
+echo "║  Burak Köse tarafından hazırlanmıştır.                   ║"
+echo "║  https://koseburak.com                                 ║"
 echo "╚══════════════════════════════════════════════════════════╝"
 echo ""
 
@@ -49,7 +49,7 @@ echo "📦 Kuruluyor: ${TARGET_DIR} (dil=${LANG_CHOICE})..."
 mkdir -p "${TARGET_DIR}"
 
 cp -R "${SCRIPT_DIR}/plugin.json" "${SCRIPT_DIR}/mcp_config.json" "${SCRIPT_DIR}/package.json" \
-      "${SCRIPT_DIR}/bin" "${SCRIPT_DIR}/src" "${SCRIPT_DIR}/scripts" "${TARGET_DIR}/"
+      "${SCRIPT_DIR}/assets" "${SCRIPT_DIR}/bin" "${SCRIPT_DIR}/src" "${SCRIPT_DIR}/scripts" "${TARGET_DIR}/"
 
 cd "${TARGET_DIR}"
 npm install --no-audit --no-fund
@@ -58,7 +58,7 @@ npm run build
 DATA_DIR="${HOME}/.gemini/antigravity/plugin_data/hesaplayici"
 mkdir -p "${DATA_DIR}"
 if [ ! -f "${DATA_DIR}/state.json" ]; then
-  echo "{\"version\":1,\"lang\":\"${LANG_CHOICE}\",\"accounts\":[]}" > "${DATA_DIR}/state.json"
+  echo "{\"version\":2,\"lang\":\"${LANG_CHOICE}\",\"accounts\":[]}" > "${DATA_DIR}/state.json"
 fi
 
 chmod +x "${TARGET_DIR}/bin/ai-pulse-server"

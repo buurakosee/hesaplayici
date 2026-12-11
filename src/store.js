@@ -2,22 +2,30 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const VALID_TIERS = ["Free", "Plus", "Pro", "Ultra", "Workspace", "API"];
+export const API_PROVIDERS = ["openai", "anthropic", "gemini"];
 
-export function defaultState(lang = "en") {
+function emptyProvider(budget = 20) {
   return {
-    version: 1,
-    lang: lang === "tr" ? "tr" : "en",
+    apiKey: "",
+    monthlyBudgetUsd: budget,
+    spentUsd: 0,
+    totalTokens: 0,
+    status: "unconfigured",
+    modelCount: 0,
+    lastError: "",
+    lastCheckedAt: null,
+  };
+}
+
+export function defaultState(lang = "tr") {
+  return {
+    version: 2,
+    lang: lang === "en" ? "en" : "tr",
+    compact: false,
     accounts: [],
-    openai: {
-      apiKey: "",
-      monthlyBudgetUsd: 20,
-      spentUsd: 0,
-      totalTokens: 0,
-      status: "unconfigured",
-      modelCount: 0,
-      lastError: "",
-      lastCheckedAt: null,
-    },
+    openai: emptyProvider(20),
+    anthropic: emptyProvider(20),
+    gemini: emptyProvider(20),
     ollama: {
       online: false,
       models: [],
@@ -39,6 +47,20 @@ export function clampPct(v) {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
+function publicProvider(p) {
+  return {
+    configured: Boolean(p?.apiKey),
+    maskedKey: maskApiKey(p?.apiKey),
+    monthlyBudgetUsd: p?.monthlyBudgetUsd ?? 20,
+    spentUsd: Number((p?.spentUsd || 0).toFixed(4)),
+    totalTokens: p?.totalTokens || 0,
+    status: p?.status || "unconfigured",
+    modelCount: p?.modelCount || 0,
+    lastError: p?.lastError || "",
+    lastCheckedAt: p?.lastCheckedAt || null,
+  };
+}
+
 export class PulseStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
@@ -48,7 +70,7 @@ export class PulseStore {
   load() {
     try {
       if (!fs.existsSync(this.filePath)) {
-        const initLang = process.env.AI_PULSE_LANG === "tr" ? "tr" : "en";
+        const initLang = process.env.AI_PULSE_LANG === "en" ? "en" : "tr";
         return defaultState(initLang);
       }
       const raw = JSON.parse(fs.readFileSync(this.filePath, "utf8"));
@@ -56,8 +78,11 @@ export class PulseStore {
       return {
         ...base,
         ...raw,
+        compact: Boolean(raw.compact),
         accounts: Array.isArray(raw.accounts) ? raw.accounts : [],
         openai: { ...base.openai, ...(raw.openai || {}) },
+        anthropic: { ...base.anthropic, ...(raw.anthropic || {}) },
+        gemini: { ...base.gemini, ...(raw.gemini || {}) },
         ollama: { ...base.ollama, ...(raw.ollama || {}) },
       };
     } catch {
@@ -77,18 +102,11 @@ export class PulseStore {
     return {
       version: state.version,
       lang: state.lang,
+      compact: Boolean(state.compact),
       accounts: state.accounts,
-      openai: {
-        configured: Boolean(state.openai.apiKey),
-        maskedKey: maskApiKey(state.openai.apiKey),
-        monthlyBudgetUsd: state.openai.monthlyBudgetUsd,
-        spentUsd: Number((state.openai.spentUsd || 0).toFixed(4)),
-        totalTokens: state.openai.totalTokens || 0,
-        status: state.openai.status,
-        modelCount: state.openai.modelCount || 0,
-        lastError: state.openai.lastError || "",
-        lastCheckedAt: state.openai.lastCheckedAt,
-      },
+      openai: publicProvider(state.openai),
+      anthropic: publicProvider(state.anthropic),
+      gemini: publicProvider(state.gemini),
       ollama: state.ollama,
     };
   }
@@ -104,17 +122,30 @@ export class PulseStore {
     );
     const existing = idx >= 0 ? state.accounts[idx] : {};
 
+    const geminiPct = input.geminiPct !== undefined ? clampPct(input.geminiPct) : (existing.geminiPct ?? 100);
+    const claudePct = input.claudePct === null
+      ? null
+      : (input.claudePct !== undefined ? clampPct(input.claudePct) : (existing.claudePct ?? 100));
+
+    const prevHist = Array.isArray(existing.history) ? existing.history : [];
+    const lastPt = prevHist[prevHist.length - 1];
+    const changed = !lastPt || lastPt.geminiPct !== geminiPct || lastPt.claudePct !== claudePct;
+    const history = changed
+      ? [...prevHist, { ts: now, geminiPct, claudePct }].slice(-48)
+      : prevHist;
+
     const entry = {
       id: existing.id || input.id || `acc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       email,
       label: String(input.label ?? existing.label ?? email.split("@")[0]).trim(),
       tier: VALID_TIERS.includes(input.tier) ? input.tier : (existing.tier || "Free"),
       familyGroup: String(input.familyGroup ?? existing.familyGroup ?? "").trim(),
-      geminiPct: input.geminiPct !== undefined ? clampPct(input.geminiPct) : (existing.geminiPct ?? 100),
-      claudePct: input.claudePct === null ? null : (input.claudePct !== undefined ? clampPct(input.claudePct) : (existing.claudePct ?? 100)),
-      fiveHourResetAt: input.fiveHourResetAt ?? existing.fiveHourResetAt ?? null,
-      weeklyResetAt: input.weeklyResetAt ?? existing.weeklyResetAt ?? null,
+      geminiPct,
+      claudePct,
+      fiveHourResetAt: input.fiveHourResetAt !== undefined ? input.fiveHourResetAt : (existing.fiveHourResetAt ?? null),
+      weeklyResetAt: input.weeklyResetAt !== undefined ? input.weeklyResetAt : (existing.weeklyResetAt ?? null),
       notes: String(input.notes ?? existing.notes ?? "").trim(),
+      history,
       active: input.active !== undefined ? Boolean(input.active) : Boolean(existing.active),
       updatedAt: now,
     };
@@ -139,7 +170,6 @@ export class PulseStore {
       }
     }
 
-    // Ensure at least one active account if list is non-empty
     if (state.accounts.length && !state.accounts.some((a) => a.active)) {
       state.accounts[0].active = true;
     }
@@ -158,20 +188,15 @@ export class PulseStore {
     return this.publicView(state);
   }
 
-  exportSafeBackup() {
-    const view = this.publicView(this.load());
-    return { exportedAt: new Date().toISOString(), ...view };
-  }
-
   importSafeBackup(payload) {
     if (!payload || !Array.isArray(payload.accounts)) {
       throw new Error("Invalid backup format");
     }
     const state = this.load();
     if (payload.lang === "tr" || payload.lang === "en") state.lang = payload.lang;
+    this.save(state);
     for (const raw of payload.accounts) {
       if (!raw || !raw.email) continue;
-      this.save(state);
       this.upsertAccount(raw);
     }
     return this.publicView(this.load());

@@ -5,57 +5,65 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 const I18N = {
   tr: {
-    sub: "Antigravity İçi Canlı Takip · Plate Medya Prodüksiyon",
-    sync: "Yenile", backup: "Yedekle", imp: "İçe Aktar", add: "Hesap Ekle",
+    sub: "Antigravity İçi Canlı Takip", sync: "Yenile", backup: "Yedekle", imp: "İçe Aktar", add: "Hesap Ekle",
     activeAcc: "ŞU AN AKTİF HESAP", readyTitle: "KULLANIMA HAZIR", readySub: "Kullanılabilir görünen",
     soonTitle: "EN YAKIN AÇILACAK", avgTitle: "ORTALAMA KALAN KOTA",
     allStrip: "TÜM HESAPLAR · GEMİNİ & CLAUDE",
     all: "Tümü", avail: "Müsait", low: "Azaldı", wait: "Beklemede",
-    search: "Hesap ara...", edit: "Düzenle", setActive: "Aktif Yap",
-    resetLbl: "Yenilenme:", notDefined: "Bu planda tanımlı değil",
-    ready: "Hazır",
+    search: "Hesap ara...", edit: "Düzenle", setActive: "Aktif Yap", set5h: "5s Kur",
+    resetLbl: "Yenilenme:", notDefined: "Bu planda tanımlı değil", ready: "Hazır",
     empty: "Henüz hesap yok. Başlamak için 'Yenile' veya '+ Hesap Ekle'ye tıklayın.",
     mNew: "Yeni Hesap Ekle", mEdit: "Hesabı Düzenle",
     mlLabel: "Görünen Ad", mlEmail: "E-posta", mlPlan: "Plan",
     mlGem: "Gemini Kota:", mlCla: "Claude Kota:",
-    mlFam: "Aile Grubu (İsteğe bağlı — ortak kota grubu)",
-    mlFamPh: "Örn: aile-1 (boş bırakılabilir)",
-    mlReset: "Yenilenme Zamanı", mlNotes: "Notlar",
-    mCancel: "Vazgeç", mSave: "Kaydet",
+    mlFam: "Aile Grubu (İsteğe bağlı — ortak kota grubu)", mlFamPh: "Örn: aile-1 (boş bırakılabilir)",
+    mlReset: "Yenilenme Zamanı", mlNotes: "Notlar", mCancel: "Vazgeç", mSave: "Kaydet",
+    recMsg: "Aktif hesap kotası kritik seviyeye düştü. Daha müsait hesap:",
   },
   en: {
-    sub: "Live In-App Tracker · Plate Medya Prodüksiyon",
-    sync: "Refresh", backup: "Backup", imp: "Import", add: "Add Account",
+    sub: "Live In-App Tracker", sync: "Refresh", backup: "Backup", imp: "Import", add: "Add Account",
     activeAcc: "CURRENTLY ACTIVE", readyTitle: "READY TO USE", readySub: "Available accounts",
     soonTitle: "NEXT RESET", avgTitle: "AVERAGE REMAINING",
     allStrip: "ALL ACCOUNTS · GEMINI & CLAUDE",
     all: "All", avail: "Available", low: "Low", wait: "Waiting",
-    search: "Search account...", edit: "Edit", setActive: "Set Active",
-    resetLbl: "Resets in:", notDefined: "Not available in this plan",
-    ready: "Ready",
+    search: "Search account...", edit: "Edit", setActive: "Set Active", set5h: "Set 5h",
+    resetLbl: "Resets in:", notDefined: "Not available in this plan", ready: "Ready",
     empty: "No accounts yet. Click 'Refresh' or '+ Add Account' to start.",
     mNew: "Add New Account", mEdit: "Edit Account",
     mlLabel: "Display Name", mlEmail: "Email", mlPlan: "Plan",
     mlGem: "Gemini Quota:", mlCla: "Claude Quota:",
-    mlFam: "Family Group (Optional — shared quota)",
-    mlFamPh: "e.g. family-1 (optional)",
-    mlReset: "Reset Time", mlNotes: "Notes",
-    mCancel: "Cancel", mSave: "Save",
+    mlFam: "Family Group (Optional — shared quota)", mlFamPh: "e.g. family-1 (optional)",
+    mlReset: "Reset Time", mlNotes: "Notes", mCancel: "Cancel", mSave: "Save",
+    recMsg: "Active account quota is low. Higher quota available on:",
   },
 };
 
-let state = { lang: "tr", accounts: [], openai: {}, ollama: {} };
+const PROVIDER_MODELS = {
+  openai: ["gpt-4o-mini", "gpt-4o"],
+  anthropic: ["claude-3-5-haiku-latest", "claude-3-5-sonnet-latest"],
+  gemini: ["gemini-2.5-flash", "gemini-2.5-pro"],
+};
+
+let state = { lang: "tr", compact: false, accounts: [], openai: {}, anthropic: {}, gemini: {}, ollama: {} };
 let filterMode = "all";
 let searchTerm = "";
 let sortMode = "smart";
 let autoSec = 60;
-const app = new App({ name: "AI Pulse", version: "1.0.0" }, {});
+const app = new App({ name: "Hesaplayıcı", version: "1.1.0" }, {});
 
 const T = () => I18N[state.lang] || I18N.tr;
 const setStatus = (m) => ($("status").textContent = m || "");
 
+function openExternal(url) {
+  if (app.getHostCapabilities()?.openLinks) {
+    app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
+  } else {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
 function initials(label, email) {
-  const src = (label || email || "AP").trim();
+  const src = (label || email || "H").trim();
   const parts = src.split(/\s+/);
   return parts.length > 1 ? (parts[0][0] + parts[1][0]).toUpperCase() : src.slice(0, 2).toUpperCase();
 }
@@ -67,9 +75,7 @@ function fmtCountdown(iso) {
   const mins = Math.floor(diff / 60000);
   const h = Math.floor(mins / 60);
   const d = Math.floor(h / 24);
-  if (state.lang === "tr") {
-    return d > 0 ? `${d} gün ${h % 24} sa. ${mins % 60} dk.` : `${h} sa. ${mins % 60} dk.`;
-  }
+  if (state.lang === "tr") return d > 0 ? `${d} gün ${h % 24} sa. ${mins % 60} dk.` : `${h} sa. ${mins % 60} dk.`;
   return d > 0 ? `${d}d ${h % 24}h ${mins % 60}m` : `${h}h ${mins % 60}m`;
 }
 
@@ -101,13 +107,26 @@ function donutSvg(pct, color, label) {
   </div>`;
 }
 
+function sparklineSvg(history) {
+  const pts = (history || []).slice(-20);
+  if (pts.length < 2) return `<svg viewBox="0 0 140 40"><line x1="0" y1="20" x2="140" y2="20" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 3"/></svg>`;
+  const poly = (getter, color) => {
+    const coords = pts.map((p, i) => {
+      const x = (i / (pts.length - 1)) * 136 + 2;
+      const v = getter(p);
+      if (v === null || v === undefined) return null;
+      const y = 36 - (Math.max(0, Math.min(100, v)) / 100) * 32;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).filter(Boolean);
+    return coords.length >= 2 ? `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" points="${coords.join(" ")}"/>` : "";
+  };
+  return `<svg viewBox="0 0 140 40">${poly((p) => p.geminiPct, "#4ade80")}${poly((p) => p.claudePct, "#a855f7")}</svg>`;
+}
+
 function quotaBlock(label, pct, resetIso, barCls) {
   const t = T();
   if (pct === null) {
-    return `<div class="q-block">
-      <div class="q-head"><span>${label}</span><b>—</b></div>
-      <div class="kpi-sub">${esc(t.notDefined)}</div>
-    </div>`;
+    return `<div class="q-block"><div class="q-head"><span>${label}</span><b>—</b></div><div class="kpi-sub">${esc(t.notDefined)}</div></div>`;
   }
   const cls = pct <= 25 ? "bar-low" : barCls;
   return `<div class="q-block">
@@ -117,8 +136,49 @@ function quotaBlock(label, pct, resetIso, barCls) {
   </div>`;
 }
 
+function renderUnifiedBar() {
+  const oa = state.openai || {}, an = state.anthropic || {}, ge = state.gemini || {}, ol = state.ollama || {};
+  const badge = (p) => (p.configured ? `$${(p.spentUsd || 0).toFixed(2)} / $${p.monthlyBudgetUsd}` : "—");
+  $("unified-bar").innerHTML = `
+    <div class="u-pill" data-jump="apis"><span class="u-name">💬 OpenAI / ChatGPT</span><span class="u-val">${badge(oa)}</span></div>
+    <div class="u-pill" data-jump="apis"><span class="u-name">🟣 Claude API</span><span class="u-val">${badge(an)}</span></div>
+    <div class="u-pill" data-jump="apis"><span class="u-name">🟢 Gemini API</span><span class="u-val">${badge(ge)}</span></div>
+    <div class="u-pill" data-jump="ollama"><span class="u-name">🦙 Ollama</span><span class="u-val">${ol.online ? `${ol.models.length} model` : "Kapalı"}</span></div>`;
+}
+
+function renderApiCards() {
+  const defs = [
+    ["openai", "OpenAI (ChatGPT)", "sk-..."],
+    ["anthropic", "Anthropic (Claude API)", "sk-ant-..."],
+    ["gemini", "Google (Gemini API)", "AIza..."],
+  ];
+  $("api-cards").innerHTML = defs.map(([key, title, ph]) => {
+    const p = state[key] || {};
+    const pct = p.monthlyBudgetUsd > 0 ? Math.min(100, Math.round(((p.spentUsd || 0) / p.monthlyBudgetUsd) * 100)) : 0;
+    return `<div class="card">
+      <div class="kpi-label"><span>${title}</span><span class="tier-badge">${esc(p.status || "unconfigured")}</span></div>
+      <div class="form-2" style="margin:6px 0">
+        <div style="background:var(--surface-2);padding:8px;border-radius:8px"><div class="kpi-sub">Harcama</div><b>$${(p.spentUsd || 0).toFixed(4)}</b></div>
+        <div style="background:var(--surface-2);padding:8px;border-radius:8px"><div class="kpi-sub">Bütçe</div><b>$${(p.monthlyBudgetUsd ?? 20).toFixed(2)}</b></div>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${pct > 85 ? "bar-low" : "bar-avg"}" style="width:${pct}%"></div></div>
+      <form class="prov-form" data-prov="${key}">
+        <label class="fld">API Key (yerel)<input class="inp p-key" type="password" placeholder="${esc(p.maskedKey || ph)}"></label>
+        <label class="fld">Aylık Bütçe ($)<input class="inp p-bgt" type="number" step="1" min="0" value="${p.monthlyBudgetUsd ?? 20}"></label>
+        <div class="top-actions" style="margin-top:9px">
+          <button type="submit" class="pill primary">Kaydet &amp; Doğrula</button>
+          <button type="button" class="pill" data-preset="${key}">Sıfırla</button>
+          <button type="button" class="pill danger" data-pclear="${key}">Sil</button>
+        </div>
+      </form>
+    </div>`;
+  }).join("");
+}
+
 function render() {
   const t = T();
+  document.body.classList.toggle("compact", Boolean(state.compact));
+  $("btn-compact").classList.toggle("active", Boolean(state.compact));
   $("lbl-sub").textContent = t.sub;
   $("btn-lang").textContent = `🌐 ${state.lang.toUpperCase()}`;
   $("lbl-sync").textContent = t.sync;
@@ -127,16 +187,28 @@ function render() {
   $("lbl-add").textContent = t.add;
   $("q-search").placeholder = t.search;
 
+  renderUnifiedBar();
+  renderApiCards();
+
   const list = state.accounts || [];
   const active = list.find((a) => a.active) || list[0];
-  $("header-badge").textContent = active
-    ? `🟢 ${active.geminiPct}%${active.claudePct !== null ? ` · 🟣 ${active.claudePct}%` : ""}`
-    : "—";
+  $("header-badge").textContent = active ? `🟢 ${active.geminiPct}%${active.claudePct !== null ? ` · 🟣 ${active.claudePct}%` : ""}` : "—";
+
+  // Smart Recommendation Banner
+  const best = [...list].sort((a, b) => (b.geminiPct + (b.claudePct || 0)) - (a.geminiPct + (a.claudePct || 0)))[0];
+  const minActive = active ? (active.claudePct === null ? active.geminiPct : Math.min(active.geminiPct, active.claudePct)) : 100;
+  if (active && best && best.id !== active.id && minActive <= 25 && (best.geminiPct + (best.claudePct || 0)) > (active.geminiPct + (active.claudePct || 0)) + 20) {
+    $("rec-banner").hidden = false;
+    $("rec-banner").innerHTML = `<span>⚠️ ${esc(t.recMsg)} <b>${esc(best.email)}</b> (🟢 %${best.geminiPct}${best.claudePct !== null ? ` · 🟣 %${best.claudePct}` : ""})</span>
+      <button class="pill primary" data-activate="${esc(best.id)}">${esc(t.setActive)}</button>`;
+  } else {
+    $("rec-banner").hidden = true;
+  }
+
   const readyCount = list.filter((a) => accountStatus(a) !== "wait").length;
   const avgQuota = list.length
     ? Math.round(list.reduce((s, a) => s + (a.claudePct === null ? a.geminiPct : (a.geminiPct + a.claudePct) / 2), 0) / list.length)
     : 0;
-
   const soon = list
     .filter((a) => a.fiveHourResetAt && new Date(a.fiveHourResetAt).getTime() > Date.now())
     .sort((a, b) => new Date(a.fiveHourResetAt) - new Date(b.fiveHourResetAt))[0];
@@ -185,6 +257,10 @@ function render() {
             ${a.claudePct !== null ? `<div class="bar-track" style="height:4px"><div class="bar-fill bar-cla" style="width:${a.claudePct}%"></div></div>` : ""}
           </div>`).join("")}
       </div>
+    </div>
+    <div class="spark-box">
+      <span>24s Tüketim Geçmişi</span>
+      ${sparklineSvg(active?.history)}
     </div>`;
 
   const counts = {
@@ -228,21 +304,13 @@ function render() {
       ${a.notes ? `<div class="kpi-sub" style="font-style:italic">${esc(a.notes)}</div>` : ""}
       <div class="card-actions">
         <button class="mini-btn" data-edit="${esc(a.id)}">${esc(t.edit)}</button>
+        <button class="mini-btn" data-ext="https://accounts.google.com">Google ↗</button>
+        <button class="mini-btn" data-5h="${esc(a.id)}">${esc(t.set5h)}</button>
         ${!a.active ? `<button class="mini-btn" data-activate="${esc(a.id)}">${esc(t.setActive)}</button>` : ""}
         <button class="mini-btn" data-del="${esc(a.id)}" style="margin-left:auto;color:#f87171">✕</button>
       </div>
     </div>`;
   }).join("") : `<div class="card empty" style="grid-column:1/-1">${esc(t.empty)}</div>`;
-
-  const oa = state.openai || {};
-  $("oa-pill").textContent = oa.status || "unconfigured";
-  $("oa-nav-badge").textContent = oa.configured ? `($${(oa.spentUsd || 0).toFixed(2)})` : "";
-  $("oa-spent").textContent = `$${(oa.spentUsd || 0).toFixed(4)}`;
-  $("oa-budget").textContent = `$${(oa.monthlyBudgetUsd || 0).toFixed(2)}`;
-  $("oa-bgt").value = oa.monthlyBudgetUsd ?? 20;
-  if (oa.maskedKey) $("oa-key").placeholder = oa.maskedKey;
-  const oaPct = oa.monthlyBudgetUsd > 0 ? Math.min(100, Math.round(((oa.spentUsd || 0) / oa.monthlyBudgetUsd) * 100)) : 0;
-  $("oa-bar").style.width = `${oaPct}%`;
 
   const ol = state.ollama || {};
   $("ollama-body").innerHTML = !ol.online
@@ -266,24 +334,21 @@ function toLocalDatetimeValue(iso) {
 }
 
 function syncPlanUi() {
-  const tier = $("f-tier").value;
-  $("cla-row").hidden = tier === "Free";
+  $("cla-row").hidden = $("f-tier").value === "Free";
+}
+
+function syncAskModels() {
+  const p = $("ask-provider").value;
+  $("ask-model").innerHTML = (PROVIDER_MODELS[p] || []).map((m) => `<option value="${m}">${m}</option>`).join("");
 }
 
 function openModal(acc = null) {
   const t = T();
   $("m-title").textContent = acc ? t.mEdit : t.mNew;
-  $("ml-label").textContent = t.mlLabel;
-  $("ml-email").textContent = t.mlEmail;
-  $("ml-plan").textContent = t.mlPlan;
-  $("ml-gem").textContent = t.mlGem;
-  $("ml-cla").textContent = t.mlCla;
-  $("ml-fam").textContent = t.mlFam;
-  $("f-fam").placeholder = t.mlFamPh;
-  $("ml-reset").textContent = t.mlReset;
-  $("ml-notes").textContent = t.mlNotes;
-  $("m-cancel").textContent = t.mCancel;
-  $("m-save").textContent = t.mSave;
+  $("ml-label").textContent = t.mlLabel; $("ml-email").textContent = t.mlEmail; $("ml-plan").textContent = t.mlPlan;
+  $("ml-gem").textContent = t.mlGem; $("ml-cla").textContent = t.mlCla; $("ml-fam").textContent = t.mlFam;
+  $("f-fam").placeholder = t.mlFamPh; $("ml-reset").textContent = t.mlReset; $("ml-notes").textContent = t.mlNotes;
+  $("m-cancel").textContent = t.mCancel; $("m-save").textContent = t.mSave;
 
   $("f-id").value = acc?.id || "";
   $("f-label").value = acc?.label || "";
@@ -300,54 +365,50 @@ function openModal(acc = null) {
   $("modal-bg").classList.add("open");
 }
 
-app.ontoolresult = (result) => {
-  if (result?.structuredContent?.accounts) { state = result.structuredContent; render(); }
-};
+function switchTab(tab) {
+  document.querySelectorAll(".nav-tab").forEach((x) => x.classList.toggle("active", x.dataset.tab === tab));
+  ["agy", "apis", "ollama"].forEach((k) => ($("tab-" + k).hidden = k !== tab));
+}
+
+app.ontoolresult = (result) => { if (result?.structuredContent?.accounts) { state = result.structuredContent; render(); } };
 app.onhostcontextchanged = (ctx) => {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
 };
 
-document.querySelectorAll(".nav-tab").forEach((b) => {
-  b.addEventListener("click", () => {
-    document.querySelectorAll(".nav-tab").forEach((x) => x.classList.toggle("active", x === b));
-    ["agy", "openai", "ollama"].forEach((k) => ($("tab-" + k).hidden = b.dataset.tab !== k));
-  });
-});
+document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 $("q-search").addEventListener("input", (e) => { searchTerm = e.target.value.trim().toLowerCase(); render(); });
 $("q-sort").addEventListener("change", (e) => { sortMode = e.target.value; render(); });
 $("f-tier").addEventListener("change", syncPlanUi);
 $("f-gem").addEventListener("input", (e) => ($("f-gem-val").textContent = `${e.target.value}%`));
 $("f-cla").addEventListener("input", (e) => ($("f-cla-val").textContent = `${e.target.value}%`));
+$("ask-provider").addEventListener("change", syncAskModels);
 
 $("btn-add").addEventListener("click", () => openModal(null));
 $("m-cancel").addEventListener("click", () => $("modal-bg").classList.remove("open"));
 $("m-close").addEventListener("click", () => $("modal-bg").classList.remove("open"));
-$("modal-bg").addEventListener("click", (e) => {
-  if (e.target.id === "modal-bg") $("modal-bg").classList.remove("open");
-});
+$("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") $("modal-bg").classList.remove("open"); });
+
 $("acc-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const resetVal = $("f-reset").value;
-  const resetAt = resetVal ? new Date(resetVal).toISOString() : null;
   const tier = $("f-tier").value;
   await call("pulse_save_account", {
     id: $("f-id").value || undefined,
-    label: $("f-label").value,
-    email: $("f-email").value,
-    tier,
-    familyGroup: $("f-fam").value,
-    geminiPct: Number($("f-gem").value),
-    claudePct: tier === "Free" ? null : Number($("f-cla").value),
-    fiveHourResetAt: resetAt,
-    notes: $("f-notes").value,
-    active: !$("f-id").value,
+    label: $("f-label").value, email: $("f-email").value, tier, familyGroup: $("f-fam").value,
+    geminiPct: Number($("f-gem").value), claudePct: tier === "Free" ? null : Number($("f-cla").value),
+    fiveHourResetAt: resetVal ? new Date(resetVal).toISOString() : null,
+    notes: $("f-notes").value, active: !$("f-id").value,
   });
   $("modal-bg").classList.remove("open");
 });
 
 document.body.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy]");
+  const ext = e.target.closest("[data-ext]");
+  if (ext) { e.preventDefault(); return openExternal(ext.dataset.ext); }
+  const jump = e.target.closest("[data-jump]");
+  if (jump) return switchTab(jump.dataset.jump);
+  const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy],[data-5h],[data-preset],[data-pclear]");
   if (!t) return;
   if (t.dataset.filter) { filterMode = t.dataset.filter; render(); }
   if (t.dataset.edit) openModal(state.accounts.find((x) => x.id === t.dataset.edit));
@@ -355,14 +416,31 @@ document.body.addEventListener("click", async (e) => {
     const a = state.accounts.find((x) => x.id === t.dataset.activate);
     if (a) await call("pulse_save_account", { ...a, active: true });
   }
-  if (t.dataset.del) await call("pulse_delete_account", { id: t.dataset.del });
-  if (t.dataset.copy) {
-    await navigator.clipboard.writeText(t.dataset.copy);
-    setStatus(`Kopyalandı: ${t.dataset.copy}`);
+  if (t.dataset["5h"]) {
+    const a = state.accounts.find((x) => x.id === t.dataset["5h"]);
+    if (a) await call("pulse_save_account", { ...a, fiveHourResetAt: new Date(Date.now() + 5 * 3600000).toISOString() });
   }
+  if (t.dataset.del) await call("pulse_delete_account", { id: t.dataset.del });
+  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy); setStatus(`Kopyalandı: ${t.dataset.copy}`); }
+  if (t.dataset.preset) await call("pulse_save_provider", { provider: t.dataset.preset, resetSpent: true });
+  if (t.dataset.pclear) await call("pulse_save_provider", { provider: t.dataset.pclear, clearKey: true });
 });
 
-$("btn-lang").addEventListener("click", () => call("pulse_set_lang", { lang: state.lang === "tr" ? "en" : "tr" }));
+document.body.addEventListener("submit", async (e) => {
+  if (!e.target.classList.contains("prov-form")) return;
+  e.preventDefault();
+  const provider = e.target.dataset.prov;
+  setStatus(`${provider} doğrulanıyor...`);
+  await call("pulse_save_provider", {
+    provider,
+    apiKey: e.target.querySelector(".p-key").value,
+    monthlyBudgetUsd: Number(e.target.querySelector(".p-bgt").value),
+  });
+  setStatus(state[provider]?.lastError || `${provider}: ${state[provider]?.status}`);
+});
+
+$("btn-compact").addEventListener("click", () => call("pulse_set_prefs", { compact: !state.compact }));
+$("btn-lang").addEventListener("click", () => call("pulse_set_prefs", { lang: state.lang === "tr" ? "en" : "tr" }));
 $("btn-agy").addEventListener("click", async () => {
   setStatus("agy eşitleniyor...");
   const res = await call("pulse_refresh_agy");
@@ -370,31 +448,24 @@ $("btn-agy").addEventListener("click", async () => {
   setStatus(res?.structuredContent?.agy?.loggedIn ? `Eşitlendi: ${res.structuredContent.agy.email}` : "agy CLI oturumu bulunamadı.");
 });
 
-$("oa-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  setStatus("OpenAI doğrulanıyor...");
-  await call("pulse_save_openai", { apiKey: $("oa-key").value, monthlyBudgetUsd: Number($("oa-bgt").value) });
-  $("oa-key").value = "";
-  setStatus(state.openai.lastError || `OpenAI: ${state.openai.status}`);
-});
-$("btn-oa-reset").addEventListener("click", () => call("pulse_save_openai", { resetSpent: true }));
-$("btn-oa-clear").addEventListener("click", () => call("pulse_save_openai", { clearKey: true }));
 $("ask-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const prompt = $("ask-prompt").value.trim();
   if (!prompt) return;
-  setStatus("OpenAI yanıtı bekleniyor...");
-  const res = await call("pulse_ask_openai", { prompt, model: $("ask-model").value });
-  const sc = res?.structuredContent;
-  $("ask-reply").hidden = false;
-  $("ask-reply").textContent = `${sc.reply}\n\n[${sc.tokens} token · ~$${sc.estCostUsd.toFixed(5)}]`;
-  setStatus("Tamamlandı.");
+  setStatus("Yanıt bekleniyor...");
+  try {
+    const res = await call("pulse_ask_provider", { provider: $("ask-provider").value, model: $("ask-model").value, prompt });
+    const sc = res?.structuredContent;
+    $("ask-reply").hidden = false;
+    $("ask-reply").textContent = `${sc.reply}\n\n[${sc.tokens} token · ~$${sc.estCostUsd.toFixed(5)}]`;
+    setStatus("Tamamlandı.");
+  } catch (err) { setStatus(err.message); }
 });
 $("btn-ollama").addEventListener("click", () => call("pulse_check_ollama"));
 
 $("btn-export").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), lang: state.lang, accounts: state.accounts }, null, 2)], { type: "application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "ai-pulse-backup.json" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "hesaplayici-backup.json" });
   a.click(); URL.revokeObjectURL(a.href);
 });
 $("in-import").addEventListener("change", async (e) => {
@@ -405,6 +476,7 @@ $("in-import").addEventListener("change", async (e) => {
 });
 
 (async () => {
+  syncAskModels();
   await app.connect();
   const ctx = app.getHostContext();
   if (ctx?.theme) applyDocumentTheme(ctx.theme);

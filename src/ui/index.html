@@ -27,59 +27,81 @@
       padding: 14px 18px; font-size: 12.5px; line-height: 1.45; min-height: 100vh;
       display: flex; flex-direction: column;
     }
+    a.author-link {
+      color: #60a5fa; text-decoration: none; font-weight: 600; cursor: pointer;
+    }
+    a.author-link:hover { text-decoration: underline; }
 
     /* TOPBAR */
     .topbar {
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .logo-box {
-      width: 34px; height: 34px; border-radius: 9px;
-      background: linear-gradient(135deg, #2563eb, #4f46e5);
-      display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
-    }
+    .logo-svg { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; box-shadow: 0 4px 14px rgba(37,99,235,0.35); }
     .brand h1 { margin: 0; font-size: 15px; font-weight: 700; }
     .brand .sub { font-size: 11px; color: var(--muted); }
-    .top-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .pill {
       display: inline-flex; align-items: center; gap: 5px;
       background: var(--surface); border: 1px solid var(--border); color: var(--text);
-      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+      border-radius: 8px; padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .pill:hover { border-color: rgba(255,255,255,0.22); }
+    .pill.active { border-color: var(--blue); background: rgba(37,99,235,0.16); }
     .pill.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
     .pill.primary:hover { background: #1d4ed8; }
     .pill.danger:hover { border-color: var(--danger); color: var(--danger); }
     .dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--gemini); display: inline-block; }
 
+    /* UNIFIED PROVIDER SUMMARY STRIP */
+    .unified-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+      margin-bottom: 12px;
+    }
+    .u-pill {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; gap: 6px;
+    }
+    .u-pill:hover { border-color: rgba(255,255,255,0.22); }
+    .u-pill .u-name { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .u-pill .u-val { font-size: 12px; font-weight: 700; }
+
     /* PROVIDER SWITCHER */
-    .nav-row { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .nav-row { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
     .nav-tab {
       background: var(--surface); border: 1px solid var(--border); color: var(--muted);
       border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .nav-tab.active { background: var(--surface-2); color: var(--text); border-color: var(--blue); }
 
+    /* SMART RECOMMENDATION BANNER */
+    .rec-banner {
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 10px; padding: 9px 12px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      font-size: 12px;
+    }
+
     /* 4-COLUMN KPI HERO */
     .kpi-grid {
       display: grid; grid-template-columns: 1.45fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;
     }
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px;
     }
     .card.hero-active { border-color: var(--blue-glow); box-shadow: inset 0 0 0 1px rgba(37,99,235,.15); }
     .kpi-label {
       font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted);
       display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
     }
-    .kpi-big { font-size: 26px; font-weight: 800; letter-spacing: -.4px; margin: 4px 0; }
+    .kpi-big { font-size: 25px; font-weight: 800; letter-spacing: -.4px; margin: 4px 0; }
     .kpi-sub { font-size: 11.5px; color: var(--muted); }
-    .email-big { font-size: 15px; font-weight: 700; margin-bottom: 10px; word-break: break-all; }
+    .email-big { font-size: 14.5px; font-weight: 700; margin-bottom: 9px; word-break: break-all; }
 
     /* QUOTA BARS */
-    .q-block { margin-bottom: 9px; }
+    .q-block { margin-bottom: 8px; }
     .q-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
     .q-head b { font-weight: 700; }
     .bar-track { height: 5px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
@@ -92,46 +114,47 @@
 
     .mini-btn {
       background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
-      border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+      border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .mini-btn:hover { border-color: rgba(255,255,255,0.25); }
 
-    /* COMPARATIVE STRIP */
+    /* COMPARATIVE STRIP + SPARKLINE */
     .strip {
       background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
-      display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px;
     }
-    .donuts { display: flex; gap: 14px; align-items: center; }
-    .donut { position: relative; width: 76px; height: 76px; }
-    .donut svg { width: 76px; height: 76px; transform: rotate(-90deg); }
+    .donuts { display: flex; gap: 12px; align-items: center; }
+    .donut { position: relative; width: 74px; height: 74px; }
+    .donut svg { width: 74px; height: 74px; transform: rotate(-90deg); }
     .donut .tr { fill: none; stroke: rgba(255,255,255,0.07); stroke-width: 7; }
     .donut .arc { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .4s ease; }
     .donut-center {
       position: absolute; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; text-align: center;
     }
-    .donut-center b { font-size: 14px; font-weight: 800; line-height: 1.1; }
+    .donut-center b { font-size: 13.5px; font-weight: 800; line-height: 1.1; }
     .donut-center span { font-size: 10px; color: var(--muted); }
 
     .strip-right { flex: 1; min-width: 240px; }
-    .strip-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .strip-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
     .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
     .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; }
-    .mini-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .mini-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
     .mini-acc {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px;
-      cursor: pointer;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; cursor: pointer;
     }
     .mini-acc.is-active { border-color: var(--blue-glow); }
     .mini-acc-top { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 5px; gap: 4px; }
     .mini-acc-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 
+    .spark-box { width: 170px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; }
+    .spark-box span { display: block; font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+    .spark-box svg { width: 100%; height: 42px; display: block; }
+
     /* FILTER TOOLBAR */
-    .filter-bar {
-      display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;
-    }
+    .filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
     .search-in {
-      flex: 1; min-width: 190px; background: var(--surface); border: 1px solid var(--border);
+      flex: 1; min-width: 170px; background: var(--surface); border: 1px solid var(--border);
       color: var(--text); border-radius: 8px; padding: 7px 11px; font: inherit; font-size: 12px;
     }
     .f-pill {
@@ -144,11 +167,11 @@
       border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12px;
     }
 
-    /* 3-COLUMN ACCOUNT CARDS */
-    .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    /* ACCOUNT CARDS GRID */
+    .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
     .acc-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px;
-      display: flex; flex-direction: column; gap: 9px;
+      display: flex; flex-direction: column; gap: 8px;
     }
     .acc-card.is-active { border-color: var(--blue-glow); }
     .acc-head { display: flex; align-items: center; gap: 10px; }
@@ -173,10 +196,17 @@
     .tag.ok { background: rgba(34,197,94,0.14); color: #4ade80; }
     .tag.low { background: rgba(245,158,11,0.16); color: #fbbf24; }
     .tag.wait { background: rgba(239,68,68,0.16); color: #f87171; }
-    .card-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; }
+    .card-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
 
-    /* OPENAI & OLLAMA PANELS */
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    /* COMPACT MODE (DAR YAN PANEL) */
+    body.compact { padding: 10px; }
+    body.compact .unified-bar, body.compact .strip, body.compact .kpi-grid { grid-template-columns: 1fr; }
+    body.compact .strip { display: none; }
+    body.compact .acc-grid { grid-template-columns: 1fr; }
+    body.compact .card { padding: 10px; }
+
+    /* API PROVIDERS & OLLAMA */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
     label.fld { display: block; font-size: 11px; color: var(--muted); margin-top: 7px; }
     input.inp, select.inp, textarea.inp {
       width: 100%; margin-top: 3px; padding: 7px 9px; border-radius: 7px;
@@ -225,7 +255,6 @@
       margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border);
       display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); flex-wrap: wrap; gap: 8px;
     }
-    footer b { color: #60a5fa; font-weight: 600; }
 
     @media (max-width: 920px) { .kpi-grid { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
@@ -234,17 +263,27 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="logo-box">H</div>
+      <svg class="logo-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="gBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#6d28d9"/></linearGradient>
+          <linearGradient id="gArc" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="16" fill="url(#gBg)"/>
+        <circle cx="32" cy="32" r="21" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5"/>
+        <path d="M 15 44 A 21 21 0 1 1 49 44" fill="none" stroke="url(#gArc)" stroke-width="5" stroke-linecap="round"/>
+        <path d="M 22 22 V 42 M 42 22 V 42 M 22 32 H 42" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <h1>Hesaplayıcı</h1>
           <span id="header-badge" class="pill" style="padding:2px 8px;font-size:11px;cursor:default">—</span>
         </div>
-        <div class="sub" id="lbl-sub">Antigravity İçi Canlı Takip · Burak Köse · Plate Medya Prodüksiyon</div>
+        <div class="sub"><span id="lbl-sub">Antigravity İçi Canlı Takip</span> · <a class="author-link" href="https://koseburak.com" data-ext="https://koseburak.com">Burak Köse</a></div>
       </div>
     </div>
     <div class="top-actions">
-      <span class="pill" title="Auto-refresh"><span class="dot-live"></span><span id="auto-sec">60sn</span></span>
+      <span class="pill" title="Otomatik yenileme"><span class="dot-live"></span><span id="auto-sec">60sn</span></span>
+      <button id="btn-compact" class="pill">Kompakt</button>
       <button id="btn-lang" class="pill">🌐 TR</button>
       <button id="btn-agy" class="pill">↻ <span id="lbl-sync">Yenile</span></button>
       <button id="btn-export" class="pill"><span id="lbl-backup">Yedekle</span></button>
@@ -253,14 +292,17 @@
     </div>
   </header>
 
+  <div id="unified-bar" class="unified-bar"></div>
+
   <nav class="nav-row">
     <button class="nav-tab active" data-tab="agy">⚡ Antigravity Kota</button>
-    <button class="nav-tab" data-tab="openai">💬 OpenAI / ChatGPT <span id="oa-nav-badge" style="opacity:.7"></span></button>
+    <button class="nav-tab" data-tab="apis">🔑 API Sağlayıcıları (ChatGPT / Claude / Gemini)</button>
     <button class="nav-tab" data-tab="ollama">🦙 Ollama (Yerel)</button>
   </nav>
 
   <!-- TAB 1: ANTIGRAVITY -->
   <section id="tab-agy">
+    <div id="rec-banner" class="rec-banner" hidden></div>
     <div id="kpi-grid" class="kpi-grid"></div>
     <div id="comp-strip" class="strip"></div>
 
@@ -278,43 +320,30 @@
     <div id="acc-grid" class="acc-grid"></div>
   </section>
 
-  <!-- TAB 2: OPENAI / CHATGPT -->
-  <section id="tab-openai" hidden>
-    <div class="grid-2">
-      <div class="card">
-        <div class="kpi-label"><span id="lbl-oa-title">OpenAI API Durumu</span><span id="oa-pill" class="tier-badge">unconfigured</span></div>
-        <div class="form-2" style="margin:8px 0">
-          <div style="background:var(--surface-2);padding:9px;border-radius:8px"><div class="kpi-sub" id="lbl-oa-spent">Harcama</div><b id="oa-spent" style="font-size:16px">$0.0000</b></div>
-          <div style="background:var(--surface-2);padding:9px;border-radius:8px"><div class="kpi-sub" id="lbl-oa-bgt">Aylık Bütçe</div><b id="oa-budget" style="font-size:16px">$20.00</b></div>
+  <!-- TAB 2: API PROVIDERS (OPENAI + ANTHROPIC + GEMINI) -->
+  <section id="tab-apis" hidden>
+    <div id="api-cards" class="grid-2" style="margin-bottom:12px"></div>
+    <div class="card">
+      <div class="kpi-label"><span>Hızlı Çoklu API Testi</span></div>
+      <form id="ask-form" class="form-2">
+        <label class="fld">Sağlayıcı
+          <select id="ask-provider" class="inp">
+            <option value="openai">OpenAI (ChatGPT)</option>
+            <option value="anthropic">Anthropic (Claude API)</option>
+            <option value="gemini">Google (Gemini API)</option>
+          </select>
+        </label>
+        <label class="fld">Model
+          <select id="ask-model" class="inp"></select>
+        </label>
+        <label class="fld" style="grid-column:1/-1">Mesaj
+          <textarea id="ask-prompt" class="inp" rows="3" placeholder="Bir soru yazın..."></textarea>
+        </label>
+        <div class="top-actions" style="grid-column:1/-1;margin-top:6px">
+          <button type="submit" class="pill primary">Gönder &amp; Maliyet Hesapla</button>
         </div>
-        <div class="bar-track"><div id="oa-bar" class="bar-fill" style="width:0%;background:var(--openai)"></div></div>
-        <form id="oa-form" style="margin-top:10px">
-          <label class="fld">OpenAI API Key (yalnızca yerelde saklanır)<input id="oa-key" class="inp" type="password" placeholder="sk-..."></label>
-          <label class="fld">Aylık Bütçe ($)<input id="oa-bgt" class="inp" type="number" step="1" min="0" value="20"></label>
-          <div class="top-actions" style="margin-top:10px">
-            <button type="submit" class="pill primary">Kaydet &amp; Doğrula</button>
-            <button type="button" class="pill" id="btn-oa-reset">Harcamayı Sıfırla</button>
-            <button type="button" class="pill danger" id="btn-oa-clear">Anahtarı Sil</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <div class="kpi-label"><span>Hızlı ChatGPT Testi</span></div>
-        <form id="ask-form">
-          <label class="fld">Model
-            <select id="ask-model" class="inp">
-              <option value="gpt-4o-mini">gpt-4o-mini (Hızlı / Düşük maliyet)</option>
-              <option value="gpt-4o">gpt-4o</option>
-            </select>
-          </label>
-          <label class="fld">Mesaj<textarea id="ask-prompt" class="inp" rows="4" placeholder="Bir soru yazın..."></textarea></label>
-          <div class="top-actions" style="margin-top:10px">
-            <button type="submit" class="pill primary">Gönder</button>
-          </div>
-        </form>
-        <div id="ask-reply" class="reply-box" hidden></div>
-      </div>
+      </form>
+      <div id="ask-reply" class="reply-box" hidden></div>
     </div>
   </section>
 
@@ -329,7 +358,7 @@
   <p id="status" class="status-line"></p>
 
   <footer>
-    <span><b>Plate Medya Prodüksiyon</b> · Burak Köse</span>
+    <span><a class="author-link" href="https://koseburak.com" data-ext="https://koseburak.com">Burak Köse</a></span>
     <span>Yerel Antigravity MCP App</span>
   </footer>
 

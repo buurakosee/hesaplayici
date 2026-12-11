@@ -1,39 +1,28 @@
-# ⚡ AI Pulse — Antigravity Çoklu AI Kota & Maliyet Merkezi
+# ⚡ Hesaplayıcı — Antigravity Çoklu AI Kota & Maliyet Merkezi
 
-Google Antigravity için tamamen yerel çalışan, sol menü ve sağ yan panele entegre **çoklu yapay zeka kota, maliyet ve yenilenme takip eklentisi** (Windows / macOS / Linux).
-
-Harici web sunucusu gerektirmez; doğrudan Antigravity içinde MCP App olarak çalışır.
+Google Antigravity için tamamen yerel çalışan, sol menü ve sağ yan panele entegre **çoklu yapay zeka kota, yenilenme ve maliyet takip eklentisi** (Windows / macOS / Linux).
 
 ## Öne Çıkan Özellikler
-- **⚡ Antigravity Çoklu Hesap Takibi:**
-  - Resmi `agy` CLI (`agy login --status` & `agy usage --json`) ile aktif oturumu otomatik algılar
-  - Gemini & Claude kotaları için özel SVG yay göstergeleri (gauges) ve karşılaştırmalı hesap çubukları
-  - 5 saatlik & haftalık yenilenme geri sayımları
-  - Aile grubu (`familyGroup`) senkronizasyonu ve daha yüksek kotalı hesaba tek tıkla geçiş önerisi
-- **💬 OpenAI / ChatGPT API Takibi & Hızlı Test:**
-  - Resmi OpenAI API anahtarı (yalnızca yerelde saklanır, modele veya dışarıya gönderilmez)
-  - Aylık bütçe limiti ($), harcama ve token takibi, panelden hızlı test sorusu gönderme
-- **🦙 Yerel Ollama Desteği:**
-  - `127.0.0.1:11434` üzerinde çalışan yerel modelleri ve boyutlarını anında listeler
-- **🌐 EN / TR Dil Desteği:** Üst çubuktan tek tıkla anlık dil değiştirme
-- **💾 Yedekleme & Gizlilik:** Hesapları JSON olarak dışa/içe aktarma; API anahtarları dışa aktarıma dahil edilmez ve maskelenir.
+- **Sol Menü Canlı Kota Rozeti:** `Hesaplayıcı 🟢 83% · 🟣 20%`
+- **4 Sütunlu Telemetri Panosu:** Aktif hesap, kullanıma hazır hesaplar, en yakın açılacak yenilenme ve ortalama kalan kota
+- **Halka Grafikler & 24 Saatlik Tüketim Geçmişi:** Tüm hesaplar için karşılaştırmalı şerit ve sparkline çizgi grafiği
+- **Akıllı Hesap Önerici & Hızlı İşlemler:** Kota düşünce daha müsait hesabı önerir; kartlarda `Google ↗` ve `5s Kur` kısayolları
+- **Tüm Planlar:** `Free`, `Plus`, `Pro`, `Ultra`, `Workspace`, `API` + `Aile Grubu` senkronizasyonu
+- **Çoklu API Sağlayıcıları (Tek Ekranda Özet):** **OpenAI (ChatGPT)**, **Anthropic (Claude API)**, **Google (Gemini API)** doğrulama, bütçe/harcama takibi, hızlı test + **Yerel Ollama** tarayıcısı
+- **Kompakt Mod & EN / TR Dil Desteği**
 
 ## Kurulum (Node.js 20+)
 
 ### macOS & Linux
 ```bash
-git clone https://github.com/buurakosee/ai-pulse.git
-cd ai-pulse
-bash install.sh            # İngilizce
-# veya Türkçe varsayılan için:
-bash install.sh --lang=tr
+git clone https://github.com/buurakosee/hesaplayici.git
+cd hesaplayici
+bash install.sh
 ```
 Kaldırmak için: `bash uninstall.sh`
 
 ### Windows
 Repoyu indirin ve `Install.bat` dosyasına çift tıklayın. Kaldırmak için `Uninstall.bat` kullanın.
-
-> Kurulumdan sonra Antigravity açıksa sol menüde **AI Pulse** görünmesi için uygulamayı bir kez kapatıp yeniden açın.
 
 ## Testler
 ```bash
@@ -43,7 +32,7 @@ npm test
 ```
 
 ## Geliştirici
-Burak Köse · Plate Medya Prodüksiyon · [@buurakosee](https://github.com/buurakosee)
+[Burak Köse](https://koseburak.com) · [@buurakosee](https://github.com/buurakosee)
 
 ## Lisans
 MIT
