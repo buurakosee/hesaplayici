@@ -13,113 +13,125 @@ import { PulseStore } from "./store.js";
 import { queryAgyCli, queryOllama, runOpenAIPrompt, verifyOpenAIKey } from "./providers.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_URI = "ui://ai-pulse/app.html";
+const APP_URI = "ui://hesaplayici/app.html";
 
 function parseDataDir(argv) {
   const arg = argv.find((a) => a.startsWith("--data_dir="));
   if (arg) return arg.slice("--data_dir=".length);
-  return process.env.AI_PULSE_DATA_DIR || path.join(process.env.HOME || process.cwd(), ".ai-pulse");
+  return process.env.AI_PULSE_DATA_DIR || path.join(process.env.HOME || process.cwd(), ".hesaplayici");
 }
 
 function getAppHtmlPath() {
   return process.env.AI_PULSE_APP_HTML || path.resolve(__dirname, "../dist/app.html");
 }
 
+export function formatEntrypointTitle(accounts) {
+  const active = (accounts || []).find((a) => a.active) || (accounts || [])[0];
+  if (!active) return "Hesaplayıcı";
+  const claudePart = active.claudePct === null ? "" : ` · 🟣 ${active.claudePct}%`;
+  return `Hesaplayıcı 🟢 ${active.geminiPct}%${claudePart}`;
+}
+
 const APP_ONLY = { ui: { visibility: ["app"] } };
 
-const TOOLS = [
-  {
-    name: "open_ai_pulse",
-    title: "AI Pulse",
-    description: "Open the AI Pulse multi-provider quota, cost & reset tracker dashboard.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    _meta: {
-      ui: { resourceUri: APP_URI },
-      "com.google.antigravity/ui": {
-        entrypoints: [
-          { type: "aux_pane", title: "AI Pulse" },
-          { type: "global", title: "AI Pulse" },
-        ],
+function buildTools(accounts) {
+  const entryTitle = formatEntrypointTitle(accounts);
+  return [
+    {
+      name: "open_hesaplayici",
+      title: entryTitle,
+      description: "Hesaplayıcı çoklu yapay zeka kota, yenilenme ve maliyet panelini açar.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      _meta: {
+        ui: { resourceUri: APP_URI },
+        "com.google.antigravity/ui": {
+          entrypoints: [
+            { type: "aux_pane", title: entryTitle },
+            { type: "global", title: entryTitle },
+          ],
+        },
       },
     },
-  },
-  {
-    name: "pulse_get_state",
-    title: "Get AI Pulse state",
-    description: "App-only: returns accounts, masked OpenAI status and Ollama status.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_refresh_agy",
-    title: "Refresh Antigravity CLI",
-    description: "App-only: reads active session and quota from agy CLI.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_save_account",
-    title: "Save account",
-    description: "App-only: add or update an Antigravity account.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: true },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_delete_account",
-    title: "Delete account",
-    description: "App-only: delete an Antigravity account by id.",
-    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_save_openai",
-    title: "Configure OpenAI",
-    description: "App-only: save OpenAI API key and monthly budget, and verify connectivity.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: true },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_ask_openai",
-    title: "Ask OpenAI",
-    description: "App-only: send a quick test prompt to OpenAI API and track cost.",
-    inputSchema: { type: "object", properties: { prompt: { type: "string" }, model: { type: "string" } }, required: ["prompt"] },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_check_ollama",
-    title: "Check Ollama",
-    description: "App-only: detect local Ollama instance and models.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_set_lang",
-    title: "Set language",
-    description: "App-only: switch UI language between en and tr.",
-    inputSchema: { type: "object", properties: { lang: { type: "string" } }, required: ["lang"] },
-    _meta: APP_ONLY,
-  },
-  {
-    name: "pulse_import_backup",
-    title: "Import backup",
-    description: "App-only: import accounts JSON backup.",
-    inputSchema: { type: "object", properties: { backup: { type: "object" } }, required: ["backup"] },
-    _meta: APP_ONLY,
-  },
-];
+    {
+      name: "pulse_get_state",
+      title: "Get state",
+      description: "App-only: returns accounts, masked OpenAI status and Ollama status.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_refresh_agy",
+      title: "Refresh Antigravity CLI",
+      description: "App-only: reads active session and quota from agy CLI.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_save_account",
+      title: "Save account",
+      description: "App-only: add or update an Antigravity account.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: true },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_delete_account",
+      title: "Delete account",
+      description: "App-only: delete an Antigravity account by id.",
+      inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_save_openai",
+      title: "Configure OpenAI",
+      description: "App-only: save OpenAI API key and monthly budget, and verify connectivity.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: true },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_ask_openai",
+      title: "Ask OpenAI",
+      description: "App-only: send a quick test prompt to OpenAI API and track cost.",
+      inputSchema: { type: "object", properties: { prompt: { type: "string" }, model: { type: "string" } }, required: ["prompt"] },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_check_ollama",
+      title: "Check Ollama",
+      description: "App-only: detect local Ollama instance and models.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_set_lang",
+      title: "Set language",
+      description: "App-only: switch UI language between en and tr.",
+      inputSchema: { type: "object", properties: { lang: { type: "string" } }, required: ["lang"] },
+      _meta: APP_ONLY,
+    },
+    {
+      name: "pulse_import_backup",
+      title: "Import backup",
+      description: "App-only: import accounts JSON backup.",
+      inputSchema: { type: "object", properties: { backup: { type: "object" } }, required: ["backup"] },
+      _meta: APP_ONLY,
+    },
+  ];
+}
 
 export function createPulseServer(dataDir) {
   const store = new PulseStore(dataDir);
   const server = new Server(
-    { name: "ai-pulse", version: "1.0.0" },
-    { capabilities: { tools: {}, resources: {} } }
+    { name: "hesaplayici", version: "1.0.0" },
+    { capabilities: { tools: { listChanged: true }, resources: {} } }
   );
+
+  const notifyTools = () => server.sendToolListChanged().catch(() => {});
 
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: [
       {
         uri: APP_URI,
-        name: "AI Pulse Dashboard",
+        name: "Hesaplayıcı",
         mimeType: "text/html;profile=mcp-app",
         _meta: { ui: { prefersBorder: false } },
       },
@@ -134,18 +146,20 @@ export function createPulseServer(dataDir) {
     };
   });
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: buildTools(store.load().accounts),
+  }));
 
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const name = req.params.name;
     const args = req.params.arguments || {};
 
-    if (name === "open_ai_pulse") {
+    if (name === "open_hesaplayici") {
       const view = store.publicView(store.load());
       const active = view.accounts.find((a) => a.active);
       const summary = active
-        ? `AI Pulse ready. Active: ${active.email} (Gemini ${active.geminiPct}%, Claude ${active.claudePct}%).`
-        : "AI Pulse dashboard opened.";
+        ? `Hesaplayıcı hazır. Aktif: ${active.email} (Gemini %${active.geminiPct}${active.claudePct !== null ? `, Claude %${active.claudePct}` : ""}).`
+        : "Hesaplayıcı paneli açıldı.";
       return { content: [{ type: "text", text: summary }], structuredContent: view };
     }
 
@@ -167,6 +181,7 @@ export function createPulseServer(dataDir) {
           familyGroup: agy.familyGroup,
           active: true,
         });
+        notifyTools();
         return { content: [{ type: "text", text: "agy_synced" }], structuredContent: { ...view, agy } };
       }
       const view = store.publicView(store.load());
@@ -175,11 +190,13 @@ export function createPulseServer(dataDir) {
 
     if (name === "pulse_save_account") {
       const view = store.upsertAccount(args);
+      notifyTools();
       return { content: [{ type: "text", text: "saved" }], structuredContent: view };
     }
 
     if (name === "pulse_delete_account") {
       const view = store.deleteAccount(args.id);
+      notifyTools();
       return { content: [{ type: "text", text: "deleted" }], structuredContent: view };
     }
 
@@ -246,6 +263,7 @@ export function createPulseServer(dataDir) {
 
     if (name === "pulse_import_backup") {
       const view = store.importSafeBackup(args.backup);
+      notifyTools();
       return { content: [{ type: "text", text: "imported" }], structuredContent: view };
     }
 

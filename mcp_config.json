@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "pulse": {
+    "hesaplayici": {
       "command": "node",
       "args": [
         "${PLUGIN_ROOT}/bin/ai-pulse-server",

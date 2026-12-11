@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { PulseStore, maskApiKey, clampPct } from "../src/store.js";
 import { parseAgyStatus, parseAgyUsage } from "../src/providers.js";
+import { formatEntrypointTitle } from "../src/server.js";
 
 test("maskApiKey hides secret middle characters", () => {
   assert.equal(maskApiKey(""), "");
@@ -16,6 +17,18 @@ test("clampPct bounds between 0 and 100", () => {
   assert.equal(clampPct(-10), 0);
   assert.equal(clampPct(150), 100);
   assert.equal(clampPct(67.6), 68);
+});
+
+test("formatEntrypointTitle includes active user's quota percentages", () => {
+  assert.equal(formatEntrypointTitle([]), "Hesaplayıcı");
+  assert.equal(
+    formatEntrypointTitle([{ email: "a@b.com", geminiPct: 83, claudePct: 20, active: true }]),
+    "Hesaplayıcı 🟢 83% · 🟣 20%"
+  );
+  assert.equal(
+    formatEntrypointTitle([{ email: "a@b.com", geminiPct: 100, claudePct: null, active: true }]),
+    "Hesaplayıcı 🟢 100%"
+  );
 });
 
 test("PulseStore starts clean, syncs familyGroup, and hides raw apiKey in publicView", () => {

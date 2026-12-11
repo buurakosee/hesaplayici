@@ -1,6 +1,6 @@
 {
-  "name": "ai-pulse",
+  "name": "hesaplayici",
   "version": "1.0.0",
-  "description": "AI Pulse — Local multi-provider AI quota, cost & reset tracker (Antigravity, OpenAI/ChatGPT, Ollama) with EN/TR UI.",
+  "description": "Hesaplayıcı — Antigravity içi canlı kota, yenilenme ve çoklu AI takip eklentisi (Burak Köse · Plate Medya Prodüksiyon)",
   "author": "Burak Köse <https://github.com/buurakosee>"
 }

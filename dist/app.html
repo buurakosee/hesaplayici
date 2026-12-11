@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Pulse</title>
+  <title>Hesaplayıcı</title>
   <style>
     :root {
       --bg: var(--color-background-primary, #0b0d13);
@@ -215,10 +215,13 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="logo-box">AP</div>
+      <div class="logo-box">H</div>
       <div>
-        <h1>AI Pulse</h1>
-        <div class="sub" id="lbl-sub">Antigravity + OpenAI + Ollama · Plate Medya Prodüksiyon</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h1>Hesaplayıcı</h1>
+          <span id="header-badge" class="pill" style="padding:2px 8px;font-size:11px;cursor:default">—</span>
+        </div>
+        <div class="sub" id="lbl-sub">Antigravity İçi Canlı Takip · Burak Köse · Plate Medya Prodüksiyon</div>
       </div>
     </div>
     <div class="top-actions">
@@ -457,7 +460,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     <div class="q-head"><span>${e}</span><b>%${r}</b></div>
     <div class="bar-track"><div class="bar-fill ${n}" style="width:${r}%"></div></div>
     ${i?`<div class="q-foot"><span>${F(t.resetLbl)} ${F(D$(i))}</span><span>${F(T$(i))}</span></div>`:""}
-  </div>`}function Ti(){let e=Xp();D("lbl-sub").textContent=e.sub,D("btn-lang").textContent=`\u{1F310} ${be.lang.toUpperCase()}`,D("lbl-sync").textContent=e.sync,D("lbl-backup").textContent=e.backup,D("lbl-import").textContent=e.imp,D("lbl-add").textContent=e.add,D("q-search").placeholder=e.search;let r=be.accounts||[],i=r.find(d=>d.active)||r[0],o=r.filter(d=>Gr(d)!=="wait").length,t=r.length?Math.round(r.reduce((d,p)=>d+(p.claudePct===null?p.geminiPct:(p.geminiPct+p.claudePct)/2),0)/r.length):0,n=r.filter(d=>d.fiveHourResetAt&&new Date(d.fiveHourResetAt).getTime()>Date.now()).sort((d,p)=>new Date(d.fiveHourResetAt)-new Date(p.fiveHourResetAt))[0];D("kpi-grid").innerHTML=`
+  </div>`}function Ti(){let e=Xp();D("lbl-sub").textContent=e.sub,D("btn-lang").textContent=`\u{1F310} ${be.lang.toUpperCase()}`,D("lbl-sync").textContent=e.sync,D("lbl-backup").textContent=e.backup,D("lbl-import").textContent=e.imp,D("lbl-add").textContent=e.add,D("q-search").placeholder=e.search;let r=be.accounts||[],i=r.find(d=>d.active)||r[0];D("header-badge").textContent=i?`\u{1F7E2} ${i.geminiPct}%${i.claudePct!==null?` \xB7 \u{1F7E3} ${i.claudePct}%`:""}`:"\u2014";let o=r.filter(d=>Gr(d)!=="wait").length,t=r.length?Math.round(r.reduce((d,p)=>d+(p.claudePct===null?p.geminiPct:(p.geminiPct+p.claudePct)/2),0)/r.length):0,n=r.filter(d=>d.fiveHourResetAt&&new Date(d.fiveHourResetAt).getTime()>Date.now()).sort((d,p)=>new Date(d.fiveHourResetAt)-new Date(p.fiveHourResetAt))[0];D("kpi-grid").innerHTML=`
     <div class="card hero-active">
       <div class="kpi-label"><span>${F(e.activeAcc)}</span>${i?`<span class="tier-badge">${F(i.tier)}</span>`:""}</div>
       ${i?`

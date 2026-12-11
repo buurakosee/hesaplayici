@@ -115,6 +115,9 @@ function render() {
 
   const list = state.accounts || [];
   const active = list.find((a) => a.active) || list[0];
+  $("header-badge").textContent = active
+    ? `🟢 ${active.geminiPct}%${active.claudePct !== null ? ` · 🟣 ${active.claudePct}%` : ""}`
+    : "—";
   const readyCount = list.filter((a) => accountStatus(a) !== "wait").length;
   const avgQuota = list.length
     ? Math.round(list.reduce((s, a) => s + (a.claudePct === null ? a.geminiPct : (a.geminiPct + a.claudePct) / 2), 0) / list.length)

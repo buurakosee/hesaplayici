@@ -1,18 +1,27 @@
 @echo off
 setlocal enabledelayedexpansion
-echo === AI Pulse Installer ===
+echo.
+echo ============================================================
+echo   Hesaplayici - Antigravity Coklu AI Kota Takibi
+echo   Burak Kose - Plate Medya Produksiyon tarafindan hazirlanmistir.
+echo ============================================================
+echo.
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Error: Node.js 20+ is required.
+  echo Hata: Node.js 20+ gereklidir.
   pause
   exit /b 1
 )
 
-set "LANG_CHOICE=en"
-set /p "CHOICE=Language / Dil [1=English, 2=Turkce] (default 1): "
-if "%CHOICE%"=="2" set "LANG_CHOICE=tr"
+set /p "CONFIRM=Kuruluma devam edilsin mi? [E/h]: "
+if /i "%CONFIRM%"=="h" exit /b 0
+if /i "%CONFIRM%"=="n" exit /b 0
 
-set "TARGET=%USERPROFILE%\.gemini\config\plugins\ai-pulse"
+set "LANG_CHOICE=tr"
+set /p "CHOICE=Dil secin / Select language [1=Turkce, 2=English] (varsayilan 1): "
+if "%CHOICE%"=="2" set "LANG_CHOICE=en"
+
+set "TARGET=%USERPROFILE%\.gemini\config\plugins\hesaplayici"
 if not exist "%TARGET%" mkdir "%TARGET%"
 
 xcopy /E /I /Y "%~dp0bin" "%TARGET%\bin" >nul
@@ -27,5 +36,7 @@ call npm install --no-audit --no-fund
 call npm run build
 popd
 
-echo Installed to %TARGET% (lang=%LANG_CHOICE%). Restart Antigravity to load AI Pulse.
+echo.
+echo Kurulum tamamlandi! (%TARGET%, dil=%LANG_CHOICE%)
+echo Sol menude 'Hesaplayici' eklentisini gormek icin Antigravity'yi yeniden baslatin.
 pause

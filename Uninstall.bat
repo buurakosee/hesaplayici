@@ -1,9 +1,9 @@
 @echo off
-set "TARGET=%USERPROFILE%\.gemini\config\plugins\ai-pulse"
+set "TARGET=%USERPROFILE%\.gemini\config\plugins\hesaplayici"
 if exist "%TARGET%" (
   rmdir /S /Q "%TARGET%"
-  echo AI Pulse removed from %TARGET%.
+  echo Hesaplayici kaldirildi: %TARGET%
 ) else (
-  echo AI Pulse is not installed.
+  echo Hesaplayici kurulu degil.
 )
 pause
