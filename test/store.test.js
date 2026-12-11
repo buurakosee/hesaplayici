@@ -35,7 +35,7 @@ test("formatEntrypointTitle uses green/orange/red status dots", () => {
   );
 });
 
-test("PulseStore keeps familyGroup quotas independent by default, syncs only when sharedQuota=true, and masks keys", () => {
+test("PulseStore keeps every account's quota and reset time strictly independent and masks keys", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pulse-"));
   try {
     const store = new PulseStore(dir);
@@ -47,14 +47,14 @@ test("PulseStore keeps familyGroup quotas independent by default, syncs only whe
 
     assert.equal(view.accounts.length, 2);
     assert.equal(view.accounts[0].history.length, 2);
-    // Bağımsız kalmalı (65 kalır, 50 ile ezilmez)
     assert.equal(view.accounts[0].geminiPct, 65);
     assert.equal(view.accounts[1].tier, "Ultra");
 
-    // sharedQuota açık olduğunda senkronlar
-    store.upsertAccount({ email: "a@test.com", familyGroup: "fam1", sharedQuota: true, geminiPct: 65, claudePct: 45 });
-    view = store.upsertAccount({ email: "b@test.com", familyGroup: "fam1", sharedQuota: true, geminiPct: 30, claudePct: 20 });
-    assert.equal(view.accounts[0].geminiPct, 30);
+    // Saat/kota güncellendiğinde diğer hesap asla etkilenmez
+    view = store.upsertAccount({ email: "b@test.com", fiveHourResetAt: "2026-12-11T22:00:00Z", geminiPct: 30 });
+    assert.equal(view.accounts[0].geminiPct, 65);
+    assert.equal(view.accounts[0].fiveHourResetAt, null);
+    assert.equal(view.accounts[1].fiveHourResetAt, "2026-12-11T22:00:00Z");
 
     const state = store.load();
     state.openai.apiKey = "sk-secret-value-9999";

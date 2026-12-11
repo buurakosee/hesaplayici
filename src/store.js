@@ -117,9 +117,7 @@ export class PulseStore {
     if (!email) throw new Error("Email is required");
 
     const now = new Date().toISOString();
-    const idx = state.accounts.findIndex(
-      (a) => a.id === input.id || a.email.toLowerCase() === email
-    );
+    const idx = state.accounts.findIndex((a) => a.email.toLowerCase() === email);
     const existing = idx >= 0 ? state.accounts[idx] : {};
 
     const geminiPct = input.geminiPct !== undefined ? clampPct(input.geminiPct) : (existing.geminiPct ?? 100);
@@ -160,22 +158,6 @@ export class PulseStore {
 
     if (idx >= 0) state.accounts[idx] = entry;
     else state.accounts.push(entry);
-
-    // Yalnızca kullanıcı özellikle "sharedQuota" açtıysa aynı aile grubundaki kotaları eşitle
-    if (entry.familyGroup && entry.sharedQuota) {
-      for (const a of state.accounts) {
-        if (a.familyGroup === entry.familyGroup && a.sharedQuota && a.id !== entry.id) {
-          a.geminiPct = entry.geminiPct;
-          a.geminiWeeklyPct = entry.geminiWeeklyPct;
-          a.claudePct = entry.claudePct;
-          a.claudeWeeklyPct = entry.claudeWeeklyPct;
-          a.fiveHourResetAt = entry.fiveHourResetAt;
-          a.claudeResetAt = entry.claudeResetAt;
-          a.weeklyResetAt = entry.weeklyResetAt;
-          a.updatedAt = now;
-        }
-      }
-    }
 
     if (state.accounts.length && !state.accounts.some((a) => a.active)) {
       state.accounts[0].active = true;

@@ -482,7 +482,7 @@ document.body.addEventListener("click", async (e) => {
   }
   if (t.dataset["5h"]) {
     const a = state.accounts.find((x) => x.id === t.dataset["5h"]);
-    if (a) await call("pulse_save_account", { ...a, fiveHourResetAt: new Date(Date.now() + 5 * 3600000).toISOString() });
+    if (a) await call("pulse_save_account", { email: a.email, fiveHourResetAt: new Date(Date.now() + 5 * 3600000).toISOString() });
   }
   if (t.dataset.del) await call("pulse_delete_account", { id: t.dataset.del });
   if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy); setStatus(`Kopyalandı: ${t.dataset.copy}`); }
