@@ -142,14 +142,23 @@ function quotaBlock(label, pct, resetIso, barCls) {
   </div>`;
 }
 
+let activeTab = "agy";
+let activeMenuKey = "agy";
+
 function renderUnifiedBar() {
   const oa = state.openai || {}, an = state.anthropic || {}, ge = state.gemini || {}, ol = state.ollama || {};
-  const badge = (p) => (p.configured ? `$${(p.spentUsd || 0).toFixed(2)} / $${p.monthlyBudgetUsd}` : "—");
-  $("unified-bar").innerHTML = `
-    <div class="u-pill" data-jump="apis"><span class="u-name">💬 OpenAI / ChatGPT</span><span class="u-val">${badge(oa)}</span></div>
-    <div class="u-pill" data-jump="apis"><span class="u-name">🟣 Claude API</span><span class="u-val">${badge(an)}</span></div>
-    <div class="u-pill" data-jump="apis"><span class="u-name">🟢 Gemini API</span><span class="u-val">${badge(ge)}</span></div>
-    <div class="u-pill" data-jump="ollama"><span class="u-name">🦙 Ollama</span><span class="u-val">${ol.online ? `${ol.models.length} model` : "Kapalı"}</span></div>`;
+  const badge = (p) => (p.configured ? `<span class="u-val">$${(p.spentUsd || 0).toFixed(2)}</span>` : "");
+  const olBadge = ol.online ? `<span class="u-val">${ol.models.length}</span>` : "";
+  const item = (key, tab, label, extra = "") =>
+    `<button type="button" class="u-pill ${activeMenuKey === key ? "active" : ""}" data-jump="${tab}" data-mkey="${key}">${label}${extra}</button>`;
+
+  $("unified-bar").innerHTML = [
+    item("agy", "agy", "⚡ Antigravity"),
+    item("openai", "apis", "💬 OpenAI / ChatGPT", badge(oa)),
+    item("anthropic", "apis", "🟣 Claude API", badge(an)),
+    item("gemini", "apis", "🟢 Gemini API", badge(ge)),
+    item("ollama", "ollama", "🦙 Ollama", olBadge),
+  ].join("");
 }
 
 function renderApiCards() {
@@ -374,9 +383,15 @@ function openModal(acc = null) {
   $("modal-bg").classList.add("open");
 }
 
-function switchTab(tab) {
-  document.querySelectorAll(".nav-tab").forEach((x) => x.classList.toggle("active", x.dataset.tab === tab));
+function switchTab(tab, menuKey = tab) {
+  activeTab = tab;
+  activeMenuKey = menuKey;
   ["agy", "apis", "ollama"].forEach((k) => ($("tab-" + k).hidden = k !== tab));
+  if (tab === "apis" && ["openai", "anthropic", "gemini"].includes(menuKey)) {
+    $("ask-provider").value = menuKey;
+    syncAskModels();
+  }
+  renderUnifiedBar();
 }
 
 app.ontoolresult = (result) => { if (result?.structuredContent?.accounts) { state = result.structuredContent; render(); } };
@@ -385,7 +400,6 @@ app.onhostcontextchanged = (ctx) => {
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
 };
 
-document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 $("q-search").addEventListener("input", (e) => { searchTerm = e.target.value.trim().toLowerCase(); render(); });
 $("q-sort").addEventListener("change", (e) => { sortMode = e.target.value; render(); });
 $("f-tier").addEventListener("change", syncPlanUi);
@@ -416,7 +430,7 @@ document.body.addEventListener("click", async (e) => {
   const ext = e.target.closest("[data-ext]");
   if (ext) { e.preventDefault(); return openExternal(ext.dataset.ext); }
   const jump = e.target.closest("[data-jump]");
-  if (jump) return switchTab(jump.dataset.jump);
+  if (jump) return switchTab(jump.dataset.jump, jump.dataset.mkey || jump.dataset.jump);
   const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy],[data-5h],[data-preset],[data-pclear]");
   if (!t) return;
   if (t.dataset.filter) { filterMode = t.dataset.filter; render(); }
