@@ -6,11 +6,14 @@ const execFileAsync = promisify(execFile);
 export function parseAgyStatus(stdout) {
   const text = String(stdout || "");
   const emailMatch = text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
-  const tierMatch = text.match(/\b(Pro|Plus|Free)\b/i);
+  const tierMatch = text.match(/\b(Ultra|Workspace|API|Pro|Plus|Free)\b/i);
+  const tierNorm = tierMatch
+    ? (tierMatch[1].toUpperCase() === "API" ? "API" : tierMatch[1][0].toUpperCase() + tierMatch[1].slice(1).toLowerCase())
+    : "Free";
   return {
     loggedIn: Boolean(emailMatch),
     email: emailMatch ? emailMatch[1].toLowerCase() : null,
-    tier: tierMatch ? tierMatch[1][0].toUpperCase() + tierMatch[1].slice(1).toLowerCase() : "Free",
+    tier: tierNorm,
   };
 }
 

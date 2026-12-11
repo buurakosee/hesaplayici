@@ -38,8 +38,9 @@ test("PulseStore starts clean, syncs familyGroup, and hides raw apiKey in public
     assert.deepEqual(store.load().accounts, []);
 
     store.upsertAccount({ email: "a@test.com", tier: "Pro", familyGroup: "fam1", geminiPct: 80, claudePct: 60, active: true });
-    const view = store.upsertAccount({ email: "b@test.com", tier: "Pro", familyGroup: "fam1", geminiPct: 50, claudePct: 40, active: false });
+    const view = store.upsertAccount({ email: "b@test.com", tier: "Ultra", familyGroup: "fam1", geminiPct: 50, claudePct: 40, active: false });
     assert.equal(view.accounts.length, 2);
+    assert.equal(view.accounts[1].tier, "Ultra");
     assert.equal(view.accounts[0].geminiPct, 50);
     assert.equal(view.accounts[0].claudePct, 40);
 

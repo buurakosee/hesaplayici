@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+export const VALID_TIERS = ["Free", "Plus", "Pro", "Ultra", "Workspace", "API"];
+
 export function defaultState(lang = "en") {
   return {
     version: 1,
@@ -106,7 +108,7 @@ export class PulseStore {
       id: existing.id || input.id || `acc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       email,
       label: String(input.label ?? existing.label ?? email.split("@")[0]).trim(),
-      tier: ["Free", "Plus", "Pro"].includes(input.tier) ? input.tier : (existing.tier || "Free"),
+      tier: VALID_TIERS.includes(input.tier) ? input.tier : (existing.tier || "Free"),
       familyGroup: String(input.familyGroup ?? existing.familyGroup ?? "").trim(),
       geminiPct: input.geminiPct !== undefined ? clampPct(input.geminiPct) : (existing.geminiPct ?? 100),
       claudePct: input.claudePct === null ? null : (input.claudePct !== undefined ? clampPct(input.claudePct) : (existing.claudePct ?? 100)),
