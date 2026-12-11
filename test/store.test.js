@@ -6,6 +6,7 @@ import path from "node:path";
 import { PulseStore, maskApiKey, clampPct } from "../src/store.js";
 import { parseAgyStatus, parseAgyUsage } from "../src/providers.js";
 import { formatEntrypointTitle } from "../src/server.js";
+import { estimateBurnRate } from "../src/burnrate.js";
 
 test("maskApiKey hides secret middle characters", () => {
   assert.equal(maskApiKey(""), "");
@@ -109,4 +110,21 @@ test("parseAgyStatus and parseAgyUsage extract real CLI output fields", () => {
   assert.equal(us.claudeWeeklyPct, 60);
   assert.equal(us.fiveHourResetAt, "2026-12-11T16:34:04Z");
   assert.equal(us.claudeResetAt, "2026-12-11T16:34:49Z");
+});
+
+test("estimateBurnRate predicts minutes left from quota drop history", () => {
+  const now = Date.parse("2026-12-11T15:00:00Z");
+  const hist = [
+    { ts: "2026-12-11T14:00:00Z", geminiPct: 100, claudePct: 80 },
+    { ts: "2026-12-11T15:00:00Z", geminiPct: 80, claudePct: 40 },
+  ];
+  const g = estimateBurnRate(hist, 80, "2026-12-11T17:00:00Z", "geminiPct", now);
+  assert.equal(g.ratePerHour, 20);
+  assert.equal(g.minutesLeft, 240);
+  assert.equal(g.status, "safe");
+
+  const c = estimateBurnRate(hist, 40, "2026-12-11T17:00:00Z", "claudePct", now);
+  assert.equal(c.ratePerHour, 40);
+  assert.equal(c.minutesLeft, 60);
+  assert.equal(c.status, "warn");
 });

@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
+import { estimateBurnRate } from "../burnrate.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -46,14 +47,31 @@ const PROVIDER_MODELS = {
   gemini: ["gemini-2.5-flash", "gemini-2.5-pro"],
 };
 
-let state = { lang: "tr", compact: false, accounts: [], openai: {}, anthropic: {}, gemini: {}, ollama: {} };
+let state = { lang: "tr", compact: false, theme: "midnight", accent: "blue", soundAlert: true, accounts: [], openai: {}, anthropic: {}, gemini: {}, ollama: {} };
 let filterMode = "all";
 let searchTerm = "";
 let sortMode = "smart";
 let pollIntervalSec = 10;
 let autoSec = 10;
 let syncingAgy = false;
-const app = new App({ name: "Hesaplayıcı", version: "1.1.0" }, {});
+let prevWaitingIds = new Set();
+const app = new App({ name: "Hesaplayıcı", version: "1.2.0" }, {});
+
+function playReadyChime() {
+  if (state.soundAlert === false) return;
+  try {
+    const ctx = new AudioContext();
+    [[523.25, 0], [659.25, 0.12]].forEach(([freq, delay]) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.value = freq; osc.type = "sine";
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.26);
+    });
+  } catch { /* ses izni yoksa sessiz geç */ }
+}
 
 const T = () => I18N[state.lang] || I18N.tr;
 const setStatus = (m) => ($("status").textContent = m || "");
@@ -218,8 +236,13 @@ function renderApiCards() {
 
 function render() {
   const t = T();
+  document.body.dataset.theme = state.theme || "midnight";
+  document.body.dataset.accent = state.accent || "blue";
   document.body.classList.toggle("compact", Boolean(state.compact));
   $("btn-compact").classList.toggle("active", Boolean(state.compact));
+  $("btn-sound").textContent = state.soundAlert !== false ? "🔔" : "🔕";
+  document.querySelectorAll("[data-th]").forEach((el) => el.classList.toggle("active", el.dataset.th === (state.theme || "midnight")));
+  document.querySelectorAll("[data-ac]").forEach((el) => el.classList.toggle("active", el.dataset.ac === (state.accent || "blue")));
   $("lbl-sub").textContent = t.sub;
   $("btn-lang").textContent = `🌐 ${state.lang.toUpperCase()}`;
   $("lbl-sync").textContent = t.sync;
@@ -238,6 +261,30 @@ function render() {
     ? `${quotaDot(active.geminiPct)} ${active.geminiPct}%${active.claudePct !== null ? ` · ${quotaDot(active.claudePct)} ${active.claudePct}%` : ""}`
     : "—";
   $("header-badge").title = "🟢 Müsait · 🟠 Azaldı (≤%30) · 🔴 Bitti (%0)";
+
+  // Yenilenme sayacı sıfırlanınca ses uyarısı
+  const nowWaiting = new Set(list.filter((a) => a.fiveHourResetAt && new Date(a.fiveHourResetAt).getTime() > Date.now()).map((a) => a.id));
+  for (const id of prevWaitingIds) {
+    if (!nowWaiting.has(id) && list.some((a) => a.id === id)) {
+      playReadyChime();
+      break;
+    }
+  }
+  prevWaitingIds = nowWaiting;
+
+  // Akıllı Rota Şeridi
+  if (list.length > 0) {
+    const topGem = [...list].sort((a, b) => b.geminiPct - a.geminiPct)[0];
+    const withCla = list.filter((a) => a.claudePct !== null);
+    const topCla = withCla.sort((a, b) => b.claudePct - a.claudePct)[0];
+    const olTxt = state.ollama?.online ? `🦙 Ollama (${state.ollama.models.length} model)` : "🦙 Ollama kapalı";
+    $("route-bar").hidden = false;
+    $("route-bar").innerHTML = `<span>🧭 <b>Anlık Rota:</b> 🩵 En iyi Gemini → <b>${esc(topGem.label || topGem.email)}</b> (%${topGem.geminiPct})` +
+      (topCla ? ` · 🟠 En iyi Claude → <b>${esc(topCla.label || topCla.email)}</b> (%${topCla.claudePct})` : "") +
+      `</span><span>${olTxt}</span>`;
+  } else {
+    $("route-bar").hidden = true;
+  }
 
   // Smart Recommendation Banner
   const best = [...list].sort((a, b) => (b.geminiPct + (b.claudePct || 0)) - (a.geminiPct + (a.claudePct || 0)))[0];
@@ -258,6 +305,13 @@ function render() {
     .filter((a) => a.fiveHourResetAt && new Date(a.fiveHourResetAt).getTime() > Date.now())
     .sort((a, b) => new Date(a.fiveHourResetAt) - new Date(b.fiveHourResetAt))[0];
 
+  const burnGem = active ? estimateBurnRate(active.history, active.geminiPct, active.fiveHourResetAt, "geminiPct") : null;
+  const burnCla = active && active.claudePct !== null ? estimateBurnRate(active.history, active.claudePct, active.claudeResetAt || active.fiveHourResetAt, "claudePct") : null;
+  const burnLine = [
+    burnGem?.minutesLeft ? `🩵 ~${burnGem.minutesLeft} dk` : null,
+    burnCla?.minutesLeft ? `🟠 ~${burnCla.minutesLeft} dk` : null,
+  ].filter(Boolean).join(" · ");
+
   $("kpi-grid").innerHTML = `
     <div class="card hero-active">
       <div class="kpi-label"><span>${esc(t.activeAcc)}</span>${active ? `<span class="tier-badge">${esc(active.tier)}</span>` : ""}</div>
@@ -265,7 +319,10 @@ function render() {
         <div class="email-big">${esc(active.email)}</div>
         ${quotaBlock("Gemini Kota", active.geminiPct, active.fiveHourResetAt, "bar-gem", active.geminiWeeklyPct)}
         ${quotaBlock("Claude Kota", active.claudePct, active.claudeResetAt || active.fiveHourResetAt, "bar-cla", active.claudeWeeklyPct)}
-        <button class="mini-btn" data-edit="${esc(active.id)}">${esc(t.edit)}</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <button class="mini-btn" data-edit="${esc(active.id)}">${esc(t.edit)}</button>
+          ${burnLine ? `<span class="kpi-sub" title="Mevcut tüketim hızında tahmini kalan süre">⏱️ ${esc(burnLine)}</span>` : ""}
+        </div>
       ` : `<div class="kpi-sub">${esc(t.empty)}</div>`}
     </div>
     <div class="card">
@@ -325,7 +382,7 @@ function render() {
       if (sortMode === "high") return (b.geminiPct + (b.claudePct || 0)) - (a.geminiPct + (a.claudePct || 0));
       if (sortMode === "name") return (a.label || a.email).localeCompare(b.label || b.email);
       if (sortMode === "reset") return new Date(a.fiveHourResetAt || 9e15) - new Date(b.fiveHourResetAt || 9e15);
-      return Number(b.active) - Number(a.active);
+      return (Number(b.pinned) - Number(a.pinned)) || (Number(b.active) - Number(a.active));
     });
 
   $("acc-grid").innerHTML = filtered.length ? filtered.map((a) => {
@@ -335,9 +392,10 @@ function render() {
       <div class="acc-head">
         <div class="avatar">${esc(initials(a.label, a.email))}</div>
         <div class="acc-id">
-          <div class="acc-name">${esc(a.label || a.email.split("@")[0])}</div>
+          <div class="acc-name">${a.pinned ? "⭐ " : ""}${esc(a.label || a.email.split("@")[0])}</div>
           <div class="acc-mail"><span>${esc(a.email)}</span><button class="copy-ic" data-copy="${esc(a.email)}" title="Copy">📋</button></div>
         </div>
+        <button class="copy-ic" data-pin="${esc(a.id)}" title="Favoriye sabitle" style="font-size:13px">${a.pinned ? "⭐" : "☆"}</button>
         <span class="tier-badge">${esc(a.tier)}</span>
       </div>
       <div class="badges-row">
@@ -352,6 +410,7 @@ function render() {
         <button class="mini-btn" data-ext="https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(a.email)}&continue=https%3A%2F%2Fmyaccount.google.com" title="${esc(a.email)} Google doğrulama">Google ↗</button>
         <button class="mini-btn" data-oauth="${esc(a.email)}" title="OAuth ile yenile & ölç">🔐 Ölç</button>
         <button class="mini-btn" data-5h="${esc(a.id)}">${esc(t.set5h)}</button>
+        <button class="mini-btn" data-full="${esc(a.id)}" title="Kotayı %100 yap">↻ %100</button>
         ${!a.active ? `<button class="mini-btn" data-activate="${esc(a.id)}">${esc(t.setActive)}</button>` : ""}
         <button class="mini-btn" data-del="${esc(a.id)}" style="margin-left:auto;color:#f87171">✕</button>
       </div>
@@ -461,8 +520,22 @@ document.body.addEventListener("click", async (e) => {
   if (ext) { e.preventDefault(); return openExternal(ext.dataset.ext); }
   const jump = e.target.closest("[data-jump]");
   if (jump) return switchTab(jump.dataset.jump, jump.dataset.mkey || jump.dataset.jump);
-  const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy],[data-5h],[data-preset],[data-pclear],[data-oauth]");
+  const t = e.target.closest("[data-filter],[data-edit],[data-activate],[data-del],[data-copy],[data-5h],[data-full],[data-pin],[data-preset],[data-pclear],[data-oauth],[data-th],[data-ac],[data-chat]");
   if (!t) return;
+  if (t.dataset.th) return call("pulse_set_prefs", { theme: t.dataset.th });
+  if (t.dataset.ac) return call("pulse_set_prefs", { accent: t.dataset.ac });
+  if (t.dataset.chat) {
+    await app.sendMessage({ role: "user", content: [{ type: "text", text: t.dataset.chat }] });
+    return setStatus("Sohbete aktarıldı.");
+  }
+  if (t.dataset.pin) {
+    const a = state.accounts.find((x) => x.id === t.dataset.pin);
+    if (a) return call("pulse_save_account", { email: a.email, pinned: !a.pinned });
+  }
+  if (t.dataset.full) {
+    const a = state.accounts.find((x) => x.id === t.dataset.full);
+    if (a) return call("pulse_save_account", { email: a.email, geminiPct: 100, claudePct: a.claudePct === null ? null : 100, fiveHourResetAt: null, claudeResetAt: null });
+  }
   if (t.dataset.oauth) {
     setStatus(`Tarayıcıda ${t.dataset.oauth} ile Google OAuth doğrulaması bekleniyor...`);
     try {
@@ -503,6 +576,9 @@ document.body.addEventListener("submit", async (e) => {
   setStatus(state[provider]?.lastError || `${provider}: ${state[provider]?.status}`);
 });
 
+$("btn-theme").addEventListener("click", (e) => { e.stopPropagation(); $("theme-pop").classList.toggle("open"); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".theme-wrap")) $("theme-pop").classList.remove("open"); });
+$("btn-sound").addEventListener("click", () => call("pulse_set_prefs", { soundAlert: state.soundAlert === false }));
 $("btn-compact").addEventListener("click", () => call("pulse_set_prefs", { compact: !state.compact }));
 $("btn-lang").addEventListener("click", () => call("pulse_set_prefs", { lang: state.lang === "tr" ? "en" : "tr" }));
 async function syncAgyLive(silent = false) {
@@ -546,8 +622,9 @@ $("ask-form").addEventListener("submit", async (e) => {
   if (!prompt) return;
   setStatus("Yanıt bekleniyor...");
   try {
-    const res = await call("pulse_ask_provider", { provider: $("ask-provider").value, model: $("ask-model").value, prompt });
+  const res = await call("pulse_ask_provider", { provider: $("ask-provider").value, model: $("ask-model").value, prompt });
     const sc = res?.structuredContent;
+    $("arena-out").hidden = true;
     $("ask-reply").hidden = false;
     $("ask-reply").textContent = `${sc.reply}\n\n[${sc.tokens} token · ~$${sc.estCostUsd.toFixed(5)}]`;
     $("btn-send-chat").hidden = !app.getHostCapabilities()?.message;
@@ -571,6 +648,35 @@ $("btn-copy-mcp").addEventListener("click", async () => {
   }, null, 2);
   await navigator.clipboard.writeText(snippet);
   setStatus("MCP JSON kopyalandı.");
+});
+$("btn-arena").addEventListener("click", async () => {
+  const prompt = $("ask-prompt").value.trim();
+  if (!prompt) return setStatus("Önce bir mesaj yazın.");
+  setStatus("Tüm aktif AI'lara paralel soruluyor...");
+  $("ask-reply").hidden = true;
+  $("arena-out").hidden = false;
+  $("arena-out").innerHTML = `<div class="kpi-sub">Yanıtlar toplanıyor...</div>`;
+  try {
+    const res = await call("pulse_ask_arena", { prompt, includeOllama: true });
+    const results = res?.structuredContent?.results || [];
+    const okTimes = results.filter((r) => r.ok).map((r) => r.durationMs);
+    const fastest = okTimes.length ? Math.min(...okTimes) : null;
+    const names = { openai: "💬 ChatGPT", anthropic: "🟠 Claude API", gemini: "🩵 Gemini API", ollama: "🦙 Ollama" };
+    const canChat = Boolean(app.getHostCapabilities()?.message);
+    $("arena-out").innerHTML = results.length ? results.map((r) => {
+      if (!r.ok) return `<div class="arena-card"><b>${esc(r.provider)}</b><span class="kpi-sub" style="color:var(--danger)">${esc(r.error)}</span></div>`;
+      const isFastest = fastest !== null && r.durationMs === fastest && results.filter((x) => x.ok).length > 1;
+      return `<div class="arena-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+          <b>${names[r.provider] || r.provider}</b>
+          <span class="tier-badge">${isFastest ? "🏆 " : ""}${r.durationMs}ms · $${(r.estCostUsd || 0).toFixed(4)}</span>
+        </div>
+        <div style="white-space:pre-wrap;font-size:12px;max-height:170px;overflow-y:auto">${esc(r.reply)}</div>
+        ${canChat ? `<button type="button" class="mini-btn" data-chat="${esc(r.reply)}">💬 Sohbete Aktar</button>` : ""}
+      </div>`;
+    }).join("") : `<div class="kpi-sub">Hiçbir API anahtarı veya yerel Ollama aktif değil.</div>`;
+    setStatus("Arena tamamlandı.");
+  } catch (err) { setStatus("Arena hatası: " + err.message); }
 });
 $("btn-ollama").addEventListener("click", () => call("pulse_check_ollama"));
 

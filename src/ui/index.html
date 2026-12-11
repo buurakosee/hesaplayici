@@ -12,14 +12,52 @@
       --text: var(--color-text-primary, #f1f5f9);
       --muted: var(--color-text-secondary, #8b95a7);
       --border: var(--color-border-primary, rgba(255, 255, 255, 0.08));
-      --blue: #2563eb;
-      --blue-glow: rgba(37, 99, 235, 0.45);
+      --blue: var(--accent, #2563eb);
+      --blue-glow: var(--accent-glow, rgba(37, 99, 235, 0.45));
+      --accent: #2563eb;
+      --accent-glow: rgba(37, 99, 235, 0.45);
       --gemini: #22d3ee;
       --claude: #fb923c;
       --openai: #38bdf8;
       --warn: #f59e0b;
       --danger: #ef4444;
       --font: var(--font-sans, system-ui, -apple-system, sans-serif);
+    }
+    body[data-theme="obsidian"] { --bg: #05070e; --surface: #0c1020; --surface-2: #141a30; }
+    body[data-theme="slate"] { --bg: #131722; --surface: #1b2130; --surface-2: #242b3d; }
+    body[data-theme="light"] {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #e2e8f0;
+      --text: #0f172a; --muted: #475569; --border: rgba(15, 23, 42, 0.12);
+    }
+    body[data-accent="emerald"] { --accent: #10b981; --accent-glow: rgba(16, 185, 129, 0.45); }
+    body[data-accent="amber"] { --accent: #f97316; --accent-glow: rgba(249, 115, 22, 0.45); }
+    body[data-accent="violet"] { --accent: #8b5cf6; --accent-glow: rgba(139, 92, 246, 0.45); }
+    body[data-accent="rose"] { --accent: #ec4899; --accent-glow: rgba(236, 72, 153, 0.45); }
+
+    /* THEME POPOVER */
+    .theme-wrap { position: relative; }
+    .theme-pop {
+      position: absolute; right: 0; top: 36px; width: 230px; z-index: 40;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px; box-shadow: 0 14px 36px rgba(0,0,0,0.45); display: none;
+    }
+    .theme-pop.open { display: block; }
+    .swatches { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+    .swatch {
+      width: 24px; height: 24px; border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+    }
+    .swatch.active { border-color: var(--text); transform: scale(1.1); }
+    .t-chip {
+      padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .t-chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .arena-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+    .arena-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .route-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+      padding: 6px 10px; margin-bottom: 10px; font-size: 11.5px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     * { box-sizing: border-box; }
     body {
@@ -293,6 +331,27 @@
     </div>
     <div class="top-actions">
       <button id="btn-interval" class="pill" title="Canlı takip aralığı (tıklayıp değiştir)"><span class="dot-live"></span><span id="auto-sec">10sn</span></button>
+      <button id="btn-sound" class="pill" title="Yenilenme ses uyarısı">🔔</button>
+      <div class="theme-wrap">
+        <button id="btn-theme" class="pill" title="Tema & Vurgu Rengi">🎨</button>
+        <div id="theme-pop" class="theme-pop">
+          <div class="kpi-label" style="margin:0">Tema</div>
+          <div class="swatches" id="theme-chips">
+            <button type="button" class="t-chip" data-th="midnight">Gece</button>
+            <button type="button" class="t-chip" data-th="obsidian">Uzay</button>
+            <button type="button" class="t-chip" data-th="slate">Antrasit</button>
+            <button type="button" class="t-chip" data-th="light">Açık</button>
+          </div>
+          <div class="kpi-label" style="margin:9px 0 0">Vurgu Rengi</div>
+          <div class="swatches" id="accent-swatches">
+            <button type="button" class="swatch" data-ac="blue" style="background:#2563eb" title="Mavi"></button>
+            <button type="button" class="swatch" data-ac="emerald" style="background:#10b981" title="Zümrüt"></button>
+            <button type="button" class="swatch" data-ac="amber" style="background:#f97316" title="Turuncu"></button>
+            <button type="button" class="swatch" data-ac="violet" style="background:#8b5cf6" title="Mor"></button>
+            <button type="button" class="swatch" data-ac="rose" style="background:#ec4899" title="Gül"></button>
+          </div>
+        </div>
+      </div>
       <button id="btn-compact" class="pill">Kompakt</button>
       <button id="btn-lang" class="pill">🌐 TR</button>
       <button id="btn-agy" class="pill">↻ <span id="lbl-sync">Yenile</span></button>
@@ -308,6 +367,7 @@
   <!-- TAB 1: ANTIGRAVITY -->
   <section id="tab-agy">
     <div id="rec-banner" class="rec-banner" hidden></div>
+    <div id="route-bar" class="route-bar" hidden></div>
     <div id="kpi-grid" class="kpi-grid"></div>
     <div id="comp-strip" class="strip"></div>
 
@@ -345,11 +405,13 @@
           <textarea id="ask-prompt" class="inp" rows="3" placeholder="Bir soru yazın..."></textarea>
         </label>
         <div class="top-actions" style="grid-column:1/-1;margin-top:6px">
-          <button type="submit" class="pill primary">Gönder &amp; Maliyet Hesapla</button>
+          <button type="submit" class="pill primary">Seçili Sağlayıcıya Sor</button>
+          <button type="button" id="btn-arena" class="pill" style="border-color:var(--accent)">⚖️ Hepsine Sor (Yan Yana Arena)</button>
           <button type="button" id="btn-send-chat" class="pill" hidden>💬 Antigravity Sohbetine Aktar</button>
         </div>
       </form>
       <div id="ask-reply" class="reply-box" hidden></div>
+      <div id="arena-out" class="arena-grid" hidden></div>
     </div>
   </section>
 

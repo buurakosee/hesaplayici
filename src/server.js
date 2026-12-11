@@ -111,6 +111,7 @@ function buildTools(accounts) {
     { name: "pulse_delete_account", title: "Delete account", description: "App-only delete account", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_save_provider", title: "Save API provider", description: "App-only save OpenAI/Anthropic/Gemini", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_ask_provider", title: "Ask API provider", description: "App-only test OpenAI/Anthropic/Gemini", inputSchema: { type: "object" }, _meta: APP_ONLY },
+    { name: "pulse_ask_arena", title: "Ask all configured AIs", description: "App-only parallel compare across ChatGPT, Claude, Gemini, Ollama", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_check_ollama", title: "Check Ollama", description: "App-only Ollama scan", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_set_prefs", title: "Set prefs", description: "App-only language/compact prefs", inputSchema: { type: "object" }, _meta: APP_ONLY },
     { name: "pulse_import_backup", title: "Import backup", description: "App-only import JSON", inputSchema: { type: "object" }, _meta: APP_ONLY },
@@ -333,6 +334,52 @@ export function createPulseServer(dataDir) {
       };
     }
 
+    if (name === "pulse_ask_arena") {
+      const prompt = String(args.prompt || "").trim();
+      if (!prompt) throw new Error("Prompt is required");
+      const state = store.load();
+      const tasks = [];
+
+      for (const p of API_PROVIDERS) {
+        if (!state[p]?.apiKey) continue;
+        tasks.push(
+          (async () => {
+            const t0 = Date.now();
+            const res = await runProviderPrompt(p, state[p].apiKey, prompt);
+            return { provider: p, durationMs: Date.now() - t0, ...res };
+          })()
+        );
+      }
+
+      if (args.includeOllama !== false) {
+        tasks.push(
+          (async () => {
+            const t0 = Date.now();
+            const res = await runOllamaPrompt(prompt);
+            return { provider: "ollama", model: res.model, durationMs: Date.now() - t0, reply: res.reply, tokens: 0, estCostUsd: 0 };
+          })()
+        );
+      }
+
+      const settled = await Promise.allSettled(tasks);
+      const results = settled.map((s, idx) => {
+        if (s.status === "fulfilled") {
+          const r = s.value;
+          if (API_PROVIDERS.includes(r.provider)) {
+            state[r.provider].spentUsd = Number(((state[r.provider].spentUsd || 0) + r.estCostUsd).toFixed(6));
+            state[r.provider].totalTokens = (state[r.provider].totalTokens || 0) + r.tokens;
+          }
+          return { ok: true, ...r };
+        }
+        return { ok: false, provider: `task_${idx}`, error: s.reason?.message || "Failed" };
+      });
+      store.save(state);
+      return {
+        content: [{ type: "text", text: "arena_done" }],
+        structuredContent: { results, state: store.publicView(state) },
+      };
+    }
+
     if (name === "pulse_check_ollama") {
       const state = store.load();
       const ollama = await queryOllama();
@@ -345,6 +392,9 @@ export function createPulseServer(dataDir) {
       const state = store.load();
       if (args.lang === "tr" || args.lang === "en") state.lang = args.lang;
       if (args.compact !== undefined) state.compact = Boolean(args.compact);
+      if (["midnight", "obsidian", "slate", "light"].includes(args.theme)) state.theme = args.theme;
+      if (["blue", "emerald", "amber", "violet", "rose"].includes(args.accent)) state.accent = args.accent;
+      if (args.soundAlert !== undefined) state.soundAlert = Boolean(args.soundAlert);
       store.save(state);
       return { content: [{ type: "text", text: "prefs_saved" }], structuredContent: store.publicView(state) };
     }
